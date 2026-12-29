@@ -141,6 +141,14 @@ class MappedInputManager {
   // Back = left-to-right swipe anchored at the left edge. Public so swipe-mode
   // page turns (reader) can exclude it from a plain SwipeDir::Right.
   bool wasBackGesture() const;
+  // Did a swipe from `edge` end this frame, and where did the finger lift?
+  bool wasEdgeSwipe(freeink::ui::ScreenEdge edge, int& endX, int& endY) const;
+  // Did an activity read the Back gesture as Button::Back since the last call?
+  bool takeBackGestureRead() const {
+    const bool read = backGestureRead;
+    backGestureRead = false;
+    return read;
+  }
   // Home-key boards use a short Home-key tap to exit; their bottom-edge swipe
   // is intentionally unused. Other boards retain the bottom-edge Home gesture.
   // The reader menu remains on its existing top-edge gesture and middle tap.
@@ -222,6 +230,7 @@ class MappedInputManager {
   mutable bool deferredPowerSleepFrame = false;
   mutable HomeButtonAction homeAction = HomeButtonAction::Ignore;
   mutable HomeButtonAction deferredHomeAction = HomeButtonAction::Ignore;
+  mutable bool backGestureRead = false;
   mutable bool touchHeldOverrideValid = false;
   mutable unsigned long touchHeldOverrideMs = 0;
   mutable unsigned long touchHeldOverrideAt = 0;

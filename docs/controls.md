@@ -20,6 +20,9 @@ Start the slide away from the top and bottom of the screen. The slide works only
 while reading and while the light is on, and it never turns the light on or off.
 The setting is off by default.
 
+**Swipe Hints**, also in **Taps and gestures**, briefly shows what an edge swipe does
+(Home, Back, or control center). It is on by default.
+
 On OnePage, the front buttons are Back, Left, Right, and Confirm from left to
 right. The remapping preview follows this order.
 

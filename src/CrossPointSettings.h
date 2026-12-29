@@ -429,6 +429,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontlightRestoreOnWake = 1;
   // Slide along the left/right screen edge to set frontlight brightness/warmth.
   uint8_t edgeLightSwipes = 0;
+  // Show what an edge swipe does (Home, Back, control center) under the finger.
+  uint8_t swipeHints = 1;
   // What the slide switch controls (boards with one): frontlight on/off or
   // night mode. The switch's position is applied at boot and on each change.
   enum SLIDE_SWITCH_ACTION : uint8_t {

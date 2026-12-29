@@ -31,6 +31,7 @@
 #include "network/UsbDriveActivity.h"
 #include "plugins/PluginCatalogActivity.h"
 #include "reader/ReaderActivity.h"
+#include "reader/ReaderUtils.h"
 #include "reader/RemoteTurnGate.h"
 #include "settings/OpdsServerListActivity.h"
 #include "settings/SettingsListActivity.h"
@@ -177,6 +178,9 @@ void ActivityManager::loop() {
       if (currentActivity->handleHomeGesture()) {
         return;
       }
+#if CROSSPOINT_SWIPE_HINTS
+      showSwipeHint(freeink::ui::ScreenEdge::Bottom);
+#endif
       goHome();
       return;
     }
@@ -198,12 +202,27 @@ void ActivityManager::loop() {
     if (mappedInput.hasTouch() && currentActivity->name != "FrontlightPanel" &&
         (statusBarTap || mappedInput.wasLightPanelGesture())) {
       haptic_feedback::touchAction();
+#if CROSSPOINT_SWIPE_HINTS
+      showSwipeHint(freeink::ui::ScreenEdge::Top);
+#endif
       pushActivity(std::make_unique<FrontlightPanelActivity>(renderer, mappedInput));
       return;
     }
 
+#if CROSSPOINT_SWIPE_HINTS
+    mappedInput.takeBackGestureRead();
+#endif
     // Note: do not hold a lock here, the loop() method must be responsible for acquire one if needed
     currentActivity->loop();
+#if CROSSPOINT_SWIPE_HINTS
+    // Only a Back the activity acted on. Home opens the last book with it, and the book page ignores it.
+    const bool newFrame =
+        pendingAction != PendingAction::None || (requestedUpdate && currentActivity->everyUpdateRefreshes());
+    if (mappedInput.takeBackGestureRead() && newFrame && !currentActivity->isHomeActivity() &&
+        !currentActivity->isReaderActivity()) {
+      showSwipeHint(freeink::ui::ScreenEdge::Left);
+    }
+#endif
   }
 
 #if FREEINK_CAP_TOUCH && FREEINK_CAP_FRONTLIGHT
@@ -309,6 +328,30 @@ void ActivityManager::loop() {
     }
   }
 }
+
+#if CROSSPOINT_SWIPE_HINTS
+void ActivityManager::showSwipeHint(const freeink::ui::ScreenEdge edge) {
+  int x = 0;
+  int y = 0;
+  if (!SETTINGS.swipeHints || !mappedInput.wasEdgeSwipe(edge, x, y)) return;
+  // A frame being drawn now would replace the hint at once, so do not wait for it.
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock()) return;
+  HalPowerManager::Lock powerLock;
+  if (!currentActivity->isReaderActivity()) {
+    swipe_hint::show(renderer, edge, x, y);
+    return;
+  }
+  // Over a book page the hint counts as part of the page, so that the panel still sees the next
+  // screen as the first one after it. Drawing it does spend the cleanup these panels owe an
+  // anti-aliased page: ask for it again.
+  const ReaderUtils::ReaderRefreshScope readerRefresh;
+  swipe_hint::show(renderer, edge, x, y);
+  if (SETTINGS.textAntiAliasing && (BoardConfig::isX4Pro() || BoardConfig::isX4Classic())) {
+    renderer.promoteNextRefresh(HalDisplay::HALF_REFRESH);
+  }
+}
+#endif
 
 void ActivityManager::exitActivity(const RenderLock& lock) {
   // Note: lock must be held by the caller

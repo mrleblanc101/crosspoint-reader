@@ -392,6 +392,7 @@ By default only the center cell is set, to Reader Menu. Set the other cells to P
 
 - **Swipe for Next Page** and **Swipe for Previous Page** (both on by default): Swipe left or right to turn the page.
 - **Swipe Up for Reader Menu** (home-key devices only, off by default): Swipe up from the bottom edge to open the reader menu.
+- **Swipe Hints** (on by default; not on the Metalio E-Ink4-Plus): When a swipe from a screen edge goes Home, goes Back, or opens the control center, a small grey bump at your finger shows a house, an arrow, or sliders. It disappears when the screen changes. The change takes one refresh longer; turn the option off to skip it. Devices with a Home key show no Home hint, and the book page and the Home screen show no Back hint.
 
 Right-to-left books (Hebrew, Arabic, Persian) mirror the grid and the page-turn swipes. A layout with Previous Page on the left therefore has it on the right in those books.
 

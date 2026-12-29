@@ -438,10 +438,14 @@ MappedInputManager::SwipeDir MappedInputManager::wasSwipe(int* startX, int* star
 // SDK; only the MEANING of each edge — back, menu, home, light panel, and the
 // home-key remap — is decided here.
 bool MappedInputManager::wasEdgeSwipe(const freeink::ui::ScreenEdge edge) const {
-  int sx = 0;
-  int sy = 0;
   int ex = 0;
   int ey = 0;
+  return wasEdgeSwipe(edge, ex, ey);
+}
+
+bool MappedInputManager::wasEdgeSwipe(const freeink::ui::ScreenEdge edge, int& ex, int& ey) const {
+  int sx = 0;
+  int sy = 0;
   if (!decodeSwipe(sx, sy, ex, ey)) return false;
   const bool hit = fui::edgeSwipe(edge, sx, sy, ex, ey, renderer.getScreenWidth(), renderer.getScreenHeight());
   if (hit) rememberTouchHeldTime();
@@ -507,7 +511,7 @@ bool MappedInputManager::wasPressed(const Button button) const {
   if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
     return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
-  if (button == Button::Back && wasBackGesture()) return true;
+  if (button == Button::Back && wasBackGesture()) return backGestureRead = true;
 #if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
 #endif
@@ -525,7 +529,7 @@ bool MappedInputManager::wasReleased(const Button button) const {
   if ((button == Button::NavPrevious || button == Button::Left) && remoteInput.button == RemoteButton::Previous)
     return true;
   if (button == Button::Confirm && homeAction == HomeButtonAction::Confirm) return true;
-  if (button == Button::Back && wasBackGesture()) return true;
+  if (button == Button::Back && wasBackGesture()) return backGestureRead = true;
 #if FREEINK_CAP_TOUCH
   if (button == Button::Confirm && wasPowerConfirmClick()) return true;
 #endif

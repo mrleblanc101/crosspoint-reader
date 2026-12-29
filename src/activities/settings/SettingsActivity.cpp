@@ -103,7 +103,7 @@ bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group) {
     case ControlsGroup::Touch:
       return field == &CrossPointSettings::touchReaderControls || field == &CrossPointSettings::nextPageSwipe ||
              field == &CrossPointSettings::prevPageSwipe || field == &CrossPointSettings::menuSwipeUp ||
-             field == &CrossPointSettings::edgeLightSwipes;
+             field == &CrossPointSettings::edgeLightSwipes || field == &CrossPointSettings::swipeHints;
     case ControlsGroup::Root:
       return !belongsToControlsGroup(setting, ControlsGroup::Power) &&
              !belongsToControlsGroup(setting, ControlsGroup::Front) &&

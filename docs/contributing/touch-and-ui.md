@@ -122,6 +122,8 @@ Four gestures are handled once, outside the activities. Activities must not add 
 
 Because the back gesture arrives as `Button::Back`, most button-era activities gain back-swipe support with zero changes.
 
+`ActivityManager` also draws the swipe hint (`components/SwipeHint.h`) for Home, Back, and the control center. The Back hint appears when `loop()` reads `Button::Back` and then changes screen or calls `requestUpdate()`; the frame that follows takes the hint off the panel. An activity whose `render()` can skip the refresh must return false from `everyUpdateRefreshes()`.
+
 ---
 
 ## Legacy bridge helpers (do not use in new code)

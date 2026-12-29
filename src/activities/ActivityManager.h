@@ -12,6 +12,7 @@
 
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "components/SwipeHint.h"
 #include "settings/SettingsSection.h"
 #include "util/EdgeLightSlide.h"
 #include "util/ScreenshotInfo.h"
@@ -48,6 +49,11 @@ class ActivityManager {
 #endif
 
   void exitActivity(const RenderLock& lock);
+#if CROSSPOINT_SWIPE_HINTS
+  // Shows the swipe hint if this frame's swipe started at `edge`. Only call it when a new frame is
+  // on its way: that frame takes the hint off the panel.
+  void showSwipeHint(freeink::ui::ScreenEdge edge);
+#endif
 
   // Pending activity to be launched on next loop iteration
   std::unique_ptr<Activity> pendingActivity;

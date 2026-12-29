@@ -23,6 +23,7 @@ class DessenAppActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool handleHomeGesture() override;
+  bool everyUpdateRefreshes() const override { return false; }
 
  private:
   // Every app gets one fixed block; nothing else is allocated while it runs.

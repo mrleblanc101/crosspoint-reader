@@ -1,0 +1,8 @@
+# Regenerate from the repository root with:
+#   python3 freeink-sdk/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/swipeHintIcons.manifest \
+#     --svgdir freeink-sdk/libs/assets/Icons/lucide/icons \
+#     --sizes 28,36 --out src/components/icons/swipeHintIcons.h
+hint-home = house
+hint-back = chevron-left
+hint-control = sliders-horizontal

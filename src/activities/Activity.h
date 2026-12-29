@@ -57,6 +57,8 @@ class Activity {
   // that take one (see GfxRenderer::beginGrayFrame). Book pages and screens
   // that run their own grayscale passes over a full-screen image opt out.
   virtual bool wantsGrayFrame() const { return !isReaderActivity(); }
+  // False when render() may leave the panel as it is. The Back swipe hint needs a new frame to go away.
+  virtual bool everyUpdateRefreshes() const { return true; }
   virtual bool handleHomeGesture() { return false; }
   virtual ScreenshotInfo getScreenshotInfo() const { return {}; }
 
