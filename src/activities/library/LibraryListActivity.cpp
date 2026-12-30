@@ -26,6 +26,7 @@
 #include "components/icons/search32.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
+#include "util/FocusHighlight.h"
 
 namespace fui = freeink::ui;
 
@@ -703,8 +704,9 @@ void LibraryListActivity::handleBackAction() {
     requestUpdate();
   } else if (groupsCollapsed) {
     restoreExpandedList();
-  } else if (!tabsFocused() && !degraded) {
-    // Keep the current list and viewport while returning focus to the tabs.
+  } else if (!tabsFocused() && !degraded && focus_highlight::visible()) {
+    // Keep the current list and viewport while returning focus to the tabs. With
+    // no focus to see, that step would look like a dead Back swipe.
     nav.selected = 0;
     requestUpdate();
   } else {

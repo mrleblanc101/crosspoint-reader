@@ -25,6 +25,8 @@ All of these paths route input through the same SDK interaction table, so touch 
 
 `UiListActivity` ([src/activities/UiListActivity.h](../../src/activities/UiListActivity.h)) layers the list protocol on top: swipes scroll the viewport without moving the selection, buttons move the selection and pull the viewport along (`fui::ListNav`), plus the render skeleton (header chrome, app, footer hints). `UiTabListActivity` is the tab-bar sibling; its selection ring puts the tab bar at position 0 and the rows after it.
 
+Touch boards draw no selection until a direction key moves it (`focus_highlight` in [src/util/FocusHighlight.h](../../src/util/FocusHighlight.h)). `makeListProps()` handles this for lists. A screen that draws its own selection must check `focus_highlight::visible()`, and a current value needs its own mark.
+
 ### New list screen skeleton
 
 Subclasses supply the data; the base owns the loop. The whole contract:

@@ -11,6 +11,7 @@
 #include "CrossPointSettings.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UITheme.h"
+#include "util/FocusHighlight.h"
 
 namespace {
 // Same threshold as the vendor firmware's BOOT key (BOARD_BOOT_LONG_PRESS_MS).
@@ -32,6 +33,13 @@ void MappedInputManager::discardBufferedTouch() const {
 void MappedInputManager::update(const bool deferHomeButtonAction) const {
   remoteInput.reset();
   gpio.update();
+  float touchX = 0.0f;
+  float touchY = 0.0f;
+  if (gpio.isTouchHeldAt(touchX, touchY) || gpio.wasTouchReleased()) {
+    focus_highlight::onTouch();
+  } else if (wasPressed(Button::NavNext) || wasPressed(Button::NavPrevious)) {
+    focus_highlight::onKeys();
+  }
   const bool powerHeld = gpio.isPressed(HalGPIO::BTN_POWER);
   const bool powerReleased = gpio.wasReleased(HalGPIO::BTN_POWER);
   const bool sharedConfirmRelease =
@@ -497,6 +505,7 @@ bool MappedInputManager::wasPowerConfirmClick() const {
 bool MappedInputManager::injectRemoteClick(const RemoteButton button) {
   if (gpio.wasAnyPressed() || gpio.wasAnyReleased() || isPressed(Button::Confirm) || isPressed(Button::Back))
     return false;
+  if (button == RemoteButton::Next || button == RemoteButton::Previous) focus_highlight::onKeys();
   return remoteInput.click(button);
 }
 

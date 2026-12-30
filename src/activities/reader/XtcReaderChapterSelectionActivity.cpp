@@ -8,9 +8,14 @@
 
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/navIcons.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
+
+// Touch readers draw no selection, so the current chapter needs its own mark.
+static const fui::BitmapRef CURRENT_MARK = fui::bitmapFromIcon(icon_check_24);
 
 XtcReaderChapterSelectionActivity::XtcReaderChapterSelectionActivity(GfxRenderer& renderer,
                                                                      MappedInputManager& mappedInput,
@@ -42,6 +47,13 @@ void XtcReaderChapterSelectionActivity::onEnter() {
   // Open on the current chapter, which may sit past the first page; the first
   // screen build pulls the viewport to it (ListNav follow-on-build).
   nav.selected = findChapterIndexForPage(currentPage);
+  const auto& chapters = xtc->getChapters();
+  const size_t row = static_cast<size_t>(nav.selected);
+  // The lookup falls back to the first chapter for a page outside all of them.
+  if (mappedInput.hasTouch() && row < chapters.size() && currentPage >= chapters[row].startPage &&
+      currentPage <= chapters[row].endPage) {
+    rowItems[row].valueIcon = &CURRENT_MARK;
+  }
 }
 
 // Derives rowItems from the xtc's chapters. Called once from onEnter() since

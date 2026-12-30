@@ -12,8 +12,9 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/navIcons.h"
+#include "util/FocusHighlight.h"
 
-// currentIndex is the option in use, which themes with sheets mark with a check;
+// currentIndex is the option in use, which sheets and touch readers mark with a check;
 // pass NO_CURRENT_OPTION for a list of actions.
 //
 // Modal option picker drawn over the current screen (no clear) via
@@ -106,18 +107,6 @@ class OptionPopup {
           haptic_feedback::touchAction();
           requestUpdate();
           return true;
-        }
-        if (snap.touchPressed) {
-          // Touch-down on an option moves the highlight (route() latched the
-          // hit as the active interaction; read it back, no re-hit-testing).
-          const int16_t idx = interactions.activeIndex();
-          if (idx >= 0) {
-            const freeink::ui::Interaction& hit = interactions.publishedData()[idx];
-            if (hit.action == ACTION_OPTION && selectedIndex != hit.value) {
-              selectedIndex = hit.value;
-              requestUpdate();
-            }
-          }
         }
       }
       if (!snap.touchReleased || snap.touchX >= 0) return true;
@@ -267,6 +256,7 @@ class OptionPopup {
                                         std::min(count, MAX_VISIBLE_OPTIONS));
     const bool follow = followSelection.exchange(false);
     const int selected = selectedIndex.load();
+    const int shownSelection = focus_highlight::visible() ? selected : -1;
     if (follow) {
       firstOption = fui::listTopIndexFor(selected, firstOption, visibleCount, count);
     }
@@ -279,7 +269,7 @@ class OptionPopup {
       options[row].label = sheetRows ? nullptr : ownedStrings[index].c_str();
       options[row].action = ACTION_OPTION;
       options[row].value = index;
-      options[row].state = index == selected ? fui::StateFocused : fui::StateNormal;
+      options[row].state = index == shownSelection ? fui::StateFocused : fui::StateNormal;
     }
     if (!message.empty()) {
       // A prompt's answers must stay readable: use the small font when a
@@ -305,7 +295,10 @@ class OptionPopup {
     frame.hit(dialogRect, ACTION_CHROME, 0, fui::InputTouch);
     fui::optionDialog(frame, dialogRect, props);
     if (sheet) drawSheetFrame(target, dialogRect);
-    if (sheetRows) drawSheetRows(target, dialogRect, props, visibleCount, selected);
+    if (sheetRows) drawSheetRows(target, dialogRect, props, visibleCount, shownSelection);
+    if (!sheet && BoardConfig::hasTouch() && message.empty()) {
+      drawCurrentMark(target, dialogRect, props, visibleCount, shownSelection);
+    }
     if (visibleCount < count) {
       constexpr int16_t barWidth = 4;
       const int trackHeight = visibleCount * (props.buttonHeight + props.gap) - props.gap;
@@ -372,6 +365,8 @@ class OptionPopup {
       props.gap = 12;
     }
     props.buttonStyles.focused = props.buttonStyles.selected;
+    // drawSheetRows() draws the labels and would leave them black on a pressed black row.
+    props.buttonStyles.active = props.buttonStyles.normal;
   }
 
   static void drawSheetFrame(freeink::ui::DrawTarget& target, const freeink::ui::Rect rect) {
@@ -383,6 +378,28 @@ class OptionPopup {
     target.fill(
         fui::makeRect(rect.x + (rect.width - HANDLE_WIDTH) / 2, rect.y + SHEET_HANDLE_TOP, HANDLE_WIDTH, HANDLE_HEIGHT),
         ink, 2);
+  }
+
+  // Other themes mark the option in use by its highlight only. Touch readers hide
+  // that, so they get the check mark too.
+  void drawCurrentMark(freeink::ui::DrawTarget& target, const freeink::ui::Rect rect,
+                       const freeink::ui::OptionDialogProps& props, const int visibleCount, const int selected) const {
+    namespace fui = freeink::ui;
+    const int row = currentOption - firstOption;
+    if (currentOption == NO_CURRENT_OPTION || row < 0 || row >= visibleCount) return;
+    const freeink::Icon& check = icon_check_24;
+    const int stride = props.buttonHeight + props.gap;
+    const int y = rect.bottom() - props.padding.bottom - (visibleCount * stride - props.gap) + row * stride;
+    const fui::Rect mark = fui::makeRect(rect.right() - props.padding.right - check.w - 8,
+                                         y + (props.buttonHeight - check.h) / 2, check.w, check.h);
+    fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+    if (currentOption == selected) {
+      ink = props.buttonStyles.unset() ? ink : props.buttonStyles.focused.foreground;
+    } else {
+      // A long label can reach this far.
+      target.fill(mark, fui::Paint::solid(fui::Color::White));
+    }
+    target.bitmap(mark, fui::bitmapFromIcon(check), fui::BitmapMode::Center, ink);
   }
 
   // Labels and the check mark, over the row backgrounds optionDialog drew.

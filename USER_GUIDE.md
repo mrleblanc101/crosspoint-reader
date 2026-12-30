@@ -72,6 +72,10 @@ When the Power button and the lower side button (Side Down) are pressed at the s
 
 Alternatively, while reading a book, press the **Confirm** button to open the reader menu and select **Take screenshot**.
 
+### Selection on Touch Devices
+
+On touch devices, lists and menus show no selection highlight. It appears when you move the selection with a button or a Bluetooth remote, and goes away after the next touch.
+
 ### Control Center and Frontlight
 
 The Control Center is available on all touch devices. Devices with a frontlight also show light controls. The X4 Pro has adjustable brightness and warmth; the Paper Mono has adjustable brightness only.
@@ -786,6 +790,8 @@ Accessible by selecting **Chapters** from the Reader Menu.
 1. Use **Left** (or **Side Up**), or **Right** (or **Side Down**) to highlight the desired chapter.
 2. Press **Confirm** to jump to that chapter.
 3. *Alternatively, press **Back** to cancel and return to your current page.*
+
+On touch devices, tap a chapter to open it. A check mark shows the current chapter.
 
 ---
 

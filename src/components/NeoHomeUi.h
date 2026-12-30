@@ -1,9 +1,9 @@
 #pragma once
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "HomeCoverCache.h"
@@ -27,8 +27,8 @@ class NeoHomeUi final : public UiAppHost {
   int step(neo_home::Band band, int selection, int direction) const;
   // Selection of a tapped book or menu item, or -1.
   int selectedAction(const MappedInputManager& input);
-  // True when the cursor was hidden until now.
-  bool showFocus() { return !std::exchange(focusVisible, true); }
+  // Was the cursor visible in the last frame?
+  bool focusDrawn() const { return focusVisible; }
 
   // Moves the selection and works out the geometry; centreBook is the one in
   // the middle of a carousel. True when a cover slot now shows another book, so
@@ -70,5 +70,5 @@ class NeoHomeUi final : public UiAppHost {
   int openedCount = 0;
   int selected = 0;
   int pending = -1;
-  bool focusVisible = false;
+  std::atomic<bool> focusVisible{false};
 };

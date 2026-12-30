@@ -9,8 +9,13 @@
 #include "MappedInputManager.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/navIcons.h"
 
 namespace fui = freeink::ui;
+
+// Touch readers draw no selection, so the current chapter needs its own mark.
+static const fui::BitmapRef CURRENT_MARK = fui::bitmapFromIcon(icon_check_24);
 
 EpubReaderChapterSelectionActivity::EpubReaderChapterSelectionActivity(GfxRenderer& renderer,
                                                                        MappedInputManager& mappedInput,
@@ -63,6 +68,7 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
     fui::ListItem item;
     item.label = windowLabels[i].c_str();
     item.actionValue = static_cast<int16_t>(clamped + i);
+    if (mappedInput.hasTouch() && clamped + i == currentTocIndex) item.valueIcon = &CURRENT_MARK;
     windowItems[i] = item;
   }
   windowStart = clamped;

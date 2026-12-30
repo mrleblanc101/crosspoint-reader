@@ -51,9 +51,13 @@ struct HalGPIO {
   bool wasHomeKeyLongPressed() const { return false; }
   bool wasHomeKeyPressed() const { return homePress; }
   bool wasPinch(float&) const { return false; }
+  bool touching = false, touchReleased = false;
+  bool isTouchHeldAt(float&, float&) const { return touching; }
+  bool wasTouchReleased() const { return touchReleased; }
 };
 """
 harness = r"""
+#include <atomic>
 #include <cassert>
 #include "MappedInputManager.h"
 class GfxRenderer {};
@@ -67,7 +71,10 @@ namespace BoardConfig {
   bool paperMono = false;
   bool isPaperMono() { return paperMono; }
   bool isMetalioEInk4Plus() { return false; }
+  bool touchBoard = true;
+  bool hasTouch() { return touchBoard; }
 }
+FOCUS_HIGHLIGHT
 unsigned long clockMs = 1000;
 unsigned long millis() { return clockMs; }
 constexpr unsigned long TOUCH_HELD_OVERRIDE_WINDOW_MS = 250;
@@ -107,6 +114,35 @@ int main() {
   input.update();
   assert(!input.wasHomeGesture());
 #endif
+  // Touch boards show the selection only while keys or a remote move it.
+  gpio.touching = true;
+  input.update();
+  gpio.touching = false;
+  assert(!focus_highlight::visible());
+  BoardConfig::touchBoard = false;
+  assert(focus_highlight::visible());
+  BoardConfig::touchBoard = true;
+  assert(input.injectRemoteClick(RemoteButton::Confirm));
+  assert(!focus_highlight::visible());
+  input.update();
+  gpio.pressed = true;
+  gpio.button = static_cast<uint8_t>(Button::NavNext);
+  input.update();
+  assert(focus_highlight::visible());
+  gpio.pressed = false;
+  gpio.button = 0;
+  input.update();
+  assert(focus_highlight::visible());
+  gpio.touching = true;
+  input.update();
+  assert(!focus_highlight::visible());
+  gpio.touching = false;
+  assert(input.injectRemoteClick(RemoteButton::Previous));
+  assert(focus_highlight::visible());
+  gpio.touchReleased = true;
+  input.update();
+  assert(!focus_highlight::visible());
+  gpio.touchReleased = false;
   struct Mapping { RemoteButton remote; Button button; Button other; };
   for (const auto mapping : {
       Mapping{RemoteButton::Confirm, Button::Confirm, Button::Back},
@@ -256,6 +292,9 @@ int main() {
 }
 """
 harness = harness.replace("POWER_ACTIONS", power_actions)
+# The firmware header, with its BoardConfig stubbed above.
+focus = (ROOT / "src/util/FocusHighlight.h").read_text().replace("#pragma once", "").replace("#include <BoardConfig.h>", "").replace("#include <atomic>", "")
+harness = harness.replace("FOCUS_HIGHLIGHT", focus)
 manager_source = (ROOT / "src/activities/ActivityManager.cpp").read_text()
 remote_turn = "bool ActivityManager::remoteTurn(" + manager_source.split(
     "bool ActivityManager::remoteTurn(", 1

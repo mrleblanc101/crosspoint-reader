@@ -28,6 +28,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
+#include "util/FocusHighlight.h"
 
 int HomeActivity::getMenuItemCount() const {
   int count = 4;  // File Browser, Library, File transfer, Settings
@@ -610,7 +611,7 @@ void HomeActivity::loopNeoHome() {
     requestUpdate();
   };
   const auto showFocus = [this] {
-    if (neoUi->showFocus()) requestUpdate();
+    if (!neoUi->focusDrawn()) requestUpdate();
   };
   const bool carousel = neoUi->spec().shelf == neo_home::Shelf::Carousel;
   const auto stepCarousel = [this, &select](const int direction) {
@@ -708,12 +709,13 @@ void HomeActivity::render(RenderLock&&) {
   // Content columns clear the bezel insets on rounded panels. The header
   // self-insets in drawHeader, so only the cover/menu need it here.
   const Rect content = UITheme::getInstance().getContentArea(renderer);
+  const int shownSelection = focus_highlight::visible() ? selectorIndex : -1;
 
   renderer.clearScreen();
   if (coverGridUi) {
     const auto drawGrid = [&] {
       renderer.clearScreen();
-      coverGridUi->setSelection(selectorIndex);
+      coverGridUi->setSelection(shownSelection);
       UITheme::getInstance().drawCoverGridHome(*coverGridUi);
       // Front Left/Right walk the tabs, so their hints read Left/Right; the
       // side page buttons (unhinted) walk the covers.
@@ -780,7 +782,7 @@ void HomeActivity::render(RenderLock&&) {
   coverRectH = metrics.homeCoverTileHeight;
 
   GUI.drawRecentBookCover(renderer, Rect{content.x, metrics.homeTopPadding, content.width, metrics.homeCoverTileHeight},
-                          recentBooks, selectorIndex, coverRendered, coverBufferStored, bufferRestored,
+                          recentBooks, shownSelection, coverRendered, coverBufferStored, bufferRestored,
                           std::bind(&HomeActivity::storeCoverBuffer, this), continueReadingProgress);
 
   // Build menu items dynamically
@@ -805,7 +807,8 @@ void HomeActivity::render(RenderLock&&) {
            pageHeight - (metrics.headerHeight + metrics.homeTopPadding + metrics.verticalSpacing +
                          metrics.homeMenuTopOffset + metrics.buttonHintsHeight)},
       static_cast<int>(menuItems.size()),
-      metrics.homeContinueReadingInMenu ? selectorIndex : selectorIndex - recentBooks.size(),
+      metrics.homeContinueReadingInMenu || shownSelection < 0 ? shownSelection
+                                                              : shownSelection - static_cast<int>(recentBooks.size()),
       [&menuItems](int index) { return std::string(menuItems[index]); },
       [&menuIcons](int index) { return menuIcons[index]; });
 

@@ -27,6 +27,8 @@ void TimezonePickerActivity::onEnter() {
   }
   // Open on the active zone rather than the top of a ~50-row list.
   nav.reset(timezones::activeIndex());
+  // Touch readers draw no selection, so the active zone needs its own mark.
+  if (mappedInput.hasTouch()) rowItems_[nav.selected].bold = true;
 }
 
 int TimezonePickerActivity::listCount() const { return static_cast<int>(timezones::count()); }

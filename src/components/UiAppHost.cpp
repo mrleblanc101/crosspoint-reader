@@ -1,6 +1,7 @@
 #include "UiAppHost.h"
 
 #include "UiAppHelpers.h"
+#include "util/FocusHighlight.h"
 
 namespace fui = freeink::ui;
 
@@ -10,6 +11,17 @@ UiAppHost::UiAppHost(const GfxRenderer& renderer)
 fui::ListProps UiAppHost::makeListProps() {
   fui::ListProps props;
   props.inputMask = fui::InputTouch;
+  if (!focus_highlight::visible()) {
+    // Only the look changes: the list still follows its selected index. Explicit
+    // row styles replace what Screen::resolveListProps() makes of the theme's.
+    props.rowStyles = fui::defaultListRowStyles();
+    const auto selection = static_cast<fui::SelectionStyle>(UITheme::getInstance().getMetrics().listSelectionStyle);
+    if (selection == fui::SelectionStyle::LightPill) {
+      props.rowStyles.active.background = fui::Paint::dither(fui::Color::LightGray);
+      props.rowStyles.active.foreground = fui::Paint::solid(fui::Color::Black);
+    }
+    props.rowStyles.selected = props.rowStyles.normal;
+  }
   return props;
 }
 
