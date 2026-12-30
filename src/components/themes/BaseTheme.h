@@ -28,6 +28,8 @@ struct Rect {
   explicit Rect(int x = 0, int y = 0, int width = 0, int height = 0) : x(x), y(y), width(width), height(height) {}
 };
 
+enum class PopupIcon : uint8_t { None, Moon, Done };
+
 struct ThemeMetrics {
   int batteryWidth;
   int batteryHeight;
@@ -136,6 +138,7 @@ struct ThemeMetrics {
   bool tabPills = false;         // equal pills over a full-width rule; the one in use is always solid
   bool libraryCovers = false;    // the Library shows covers and progress, one page at a time
   bool readerSheets = false;     // reader menu and panels are sheets over a darkened page; Contents has tabs
+  bool controlSheet = false;     // the control centre is a panel under the status bar, with named tiles
   int pageFooterHeight = 0;      // bar with page chevrons under lists that overflow, 0 = scroll indicator
 };
 
@@ -290,6 +293,10 @@ class BaseTheme {
   // them. Call after fui::header() with the same band and props.
   static void drawStatusIcons(freeink::ui::DrawTarget& target, freeink::ui::Rect band,
                               const freeink::ui::HeaderProps& props);
+  // The rounded battery of themes with status icons: an outline whose bar follows
+  // the level, or the bolt while charging. `x`, `y` is the corner of its box.
+  static constexpr int ROUND_BATTERY_SIZE = 30;
+  static void drawRoundBattery(freeink::ui::DrawTarget& target, int x, int y, int percent, bool charging);
   // Shared clock/battery positioning copied from Lyra (all themes),
   // without changing the header or content height.
   static constexpr int HEADER_STATUS_TOP = 10;
@@ -306,7 +313,10 @@ class BaseTheme {
                               const std::function<UIIcon(int index)>& rowIcon) const;
   static void drawSelectionHandle(const GfxRenderer& renderer, Rect rect, bool left);
   static void drawSelectionActions(const GfxRenderer& renderer, Rect rect, int count = 3, int firstAction = 0);
-  virtual Rect drawPopup(const GfxRenderer& renderer, const char* message) const;
+  // Where drawPopup() puts the same popup, without its frame.
+  virtual Rect popupRect(const GfxRenderer& renderer, const char* message, PopupIcon icon = PopupIcon::None) const;
+  // Themes without popup icons ignore `icon`.
+  virtual Rect drawPopup(const GfxRenderer& renderer, const char* message, PopupIcon icon = PopupIcon::None) const;
   virtual void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const;
   static void drawStatusBar(GfxRenderer& renderer, const float bookProgress, const int currentPage, const int pageCount,
                             std::string title, const int paddingBottom = 0, const int textYOffset = 0,

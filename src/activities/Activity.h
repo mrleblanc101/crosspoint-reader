@@ -58,11 +58,18 @@ class Activity {
   // that run their own grayscale passes over a full-screen image opt out.
   virtual bool wantsGrayFrame() const { return !isReaderActivity(); }
   virtual bool handleHomeGesture() { return false; }
+  // False for a screen that keeps the frame under it and could not restore it.
+  virtual bool allowsControlCenter() const { return true; }
   virtual ScreenshotInfo getScreenshotInfo() const { return {}; }
 
   // Start a new activity without destroying the current one
   // Note: requestUpdate() will be invoked automatically once resultHandler finishes
   void startActivityForResult(std::unique_ptr<Activity>&& activity, ActivityResultHandler resultHandler);
+
+  // Call before opening a ConfirmationActivity: on themes with sheets it draws
+  // over the frame of this screen, which may still hold a popup. Repaints that
+  // frame without showing it. Not from the render task or under a RenderLock.
+  void paintUnderSheet();
 
   // Set the result to be passed back to the previous activity when this activity finishes
   void setResult(ActivityResult&& result);

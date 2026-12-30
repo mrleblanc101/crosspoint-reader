@@ -7,6 +7,7 @@
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "components/MessagePage.h"
 #include "components/UITheme.h"
 
 namespace fui = freeink::ui;
@@ -113,9 +114,14 @@ void UsbDriveActivity::render(RenderLock&&) {
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int pageWidth = renderer.getScreenWidth();
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_USB_DRIVE));
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_USB_DRIVE), nullptr,
+                 /*backButton=*/!metrics.messagePages || state == State::WaitingForHost || startFailed);
 
-  renderUi();
+  if (metrics.messagePages) {
+    renderPage();
+  } else {
+    renderUi();
+  }
 
   if (state == State::WaitingForHost || startFailed) {
     const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
@@ -130,6 +136,37 @@ void UsbDriveActivity::render(RenderLock&&) {
 #else
   renderer.displayBuffer();
 #endif
+}
+
+void UsbDriveActivity::renderPage() const {
+  MessagePage page{.icon = MessageIcon::Usb};
+  std::string heading;
+  std::string body;
+  if (preparing) {
+    page.heading = tr(STR_USB_DRIVE_PREPARING);
+    page.body = tr(STR_USB_DRIVE_EJECT_HINT);
+  } else if (state == State::WaitingForHost) {
+    page.heading = tr(STR_USB_DRIVE_WAITING);
+    page.body = tr(STR_USB_DRIVE_DESC);
+  } else if (state == State::Connected) {
+    page.heading = tr(STR_USB_DRIVE_CONNECTED);
+    body = std::string(tr(STR_USB_DRIVE_CONNECT_DELAY)) + ". " + tr(STR_USB_DRIVE_EJECT_HINT);
+    page.body = body.c_str();
+  } else if (state == State::IoError) {
+    // The first sentence says what happened, the rest what to do.
+    page.icon = MessageIcon::Error;
+    heading = startFailed ? tr(STR_USB_DRIVE_START_ERROR) : tr(STR_USB_DRIVE_ERROR);
+    const size_t end = heading.find(". ");
+    if (end != std::string::npos) {
+      body = heading.substr(end + 2);
+      heading.resize(end);
+      page.body = body.c_str();
+    }
+    page.heading = heading.c_str();
+  } else {
+    return;
+  }
+  drawMessagePage(renderer, page);
 }
 
 void UsbDriveActivity::driveScreen(UiScreen& screen, void* user) {

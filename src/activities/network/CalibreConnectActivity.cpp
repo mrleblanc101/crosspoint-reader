@@ -8,6 +8,8 @@
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
+#include "activities/network/TransferUi.h"
+#include "components/MessagePage.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/TaskWatchdog.h"
@@ -168,6 +170,50 @@ void CalibreConnectActivity::loop() {
   }
 }
 
+void CalibreConnectActivity::renderPage(const bool statusOnly) {
+  if (state != CalibreConnectState::SERVER_RUNNING) {
+    if (state == CalibreConnectState::SERVER_STARTING) {
+      drawMessagePage(renderer, {.icon = MessageIcon::Library, .heading = tr(STR_CALIBRE_STARTING)});
+    } else if (state == CalibreConnectState::ERROR) {
+      drawMessagePage(renderer, {.icon = MessageIcon::Error,
+                                 .heading = tr(STR_CONNECTION_FAILED),
+                                 .body = tr(STR_CALIBRE_START_FAILED_HINT)});
+    }
+    serverScreenVisit = 0;
+    renderer.displayBuffer();
+    return;
+  }
+
+  if (!statusOnly) {
+    const int level = WiFi.status() == WL_CONNECTED ? transfer_ui::signalLevel(WiFi.RSSI()) : 0;
+    transfer_ui::drawNetworkLine(renderer, level, connectedSSID.c_str(), connectedIP.c_str());
+    transfer_ui::drawCalibreSetup(renderer);
+  }
+  std::string heading = tr(STR_READY);
+  transfer_ui::CalibreStatus status{.text = tr(STR_CALIBRE_WAITING)};
+  if (lastProgressTotal > 0 && lastProgressReceived <= lastProgressTotal) {
+    heading = message_page::withoutTrailingColon(tr(STR_CALIBRE_RECEIVING)) + "…";
+    status.text = currentUploadName.c_str();
+    status.received = lastProgressReceived;
+    status.total = lastProgressTotal;
+  } else if (lastCompleteAt > 0 && (millis() - lastCompleteAt) < 6000) {
+    heading = message_page::withoutTrailingColon(tr(STR_CALIBRE_RECEIVED));
+    status.text = lastCompleteName.c_str();
+  }
+  status.heading = heading.c_str();
+  transfer_ui::drawCalibreStatus(renderer, status);
+
+  const auto labels = mappedInput.mapLabels(tr(STR_EXIT), "", "", "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  if (statusOnly) {
+    const int top = transfer_ui::calibreStatusTop(renderer);
+    renderer.displayWindow(0, top, renderer.getScreenWidth(), renderer.getScreenHeight() - top);
+    return;
+  }
+  serverScreenVisit = activityManager.visit();
+  renderer.displayBuffer();
+}
+
 void CalibreConnectActivity::render(RenderLock&&) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto pageWidth = renderer.getScreenWidth();
@@ -177,6 +223,10 @@ void CalibreConnectActivity::render(RenderLock&&) {
   if (!statusOnly) {
     renderer.clearScreen();
     GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, tr(STR_CALIBRE_WIRELESS));
+  }
+  if (metrics.messagePages) {
+    renderPage(statusOnly);
+    return;
   }
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;

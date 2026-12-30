@@ -35,6 +35,7 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/appsIcons.h"
+#include "components/icons/readerSheetIcons.h"
 #include "network/HttpDownloader.h"
 #include "network/ProtectedPaths.h"
 #include "util/BookCacheUtils.h"
@@ -718,10 +719,13 @@ void PluginCatalogActivity::confirmUninstallPlugin(const int pickerIndex) {
     return;
   }
 
+  app.clearTapFlash();
+  paintUnderSheet();
   char message[256];
   snprintf(message, sizeof(message), tr(STR_PLUGIN_UNINSTALL_CONFIRM), plugin.title.c_str());
-  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_PLUGIN_UNINSTALL_TITLE),
-                                                              message, tr(STR_CANCEL), tr(STR_PLUGIN_UNINSTALL));
+  auto confirmation =
+      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_PLUGIN_UNINSTALL_TITLE), message,
+                                              tr(STR_CANCEL), tr(STR_PLUGIN_UNINSTALL), &icon_sheet_delete_28);
   if (!confirmation) {
     LOG_ERR("PCAT", "OOM: plugin uninstall confirmation");
     return;
@@ -795,6 +799,10 @@ void PluginCatalogActivity::openList(const int index) {
   const std::string message = substituted(list.noticeMessage, nullptr);
   const std::string cancel = substituted(list.noticeCancel, nullptr);
   const std::string confirm = substituted(list.noticeConfirm, nullptr);
+  // Straight from the Wi-Fi screen, its last frame is still there.
+  if (state == State::WIFI_SELECTION) state = State::LOADING;
+  app.clearTapFlash();
+  paintUnderSheet();
   auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, heading, message, cancel, confirm);
   if (!confirmation) {
     LOG_ERR("PCAT", "OOM: browse-list notice");

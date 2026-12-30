@@ -66,6 +66,16 @@ inline void applySharedUiTheme(App& app, const freeink::ui::GfxRendererTarget& t
 inline constexpr freeink::ui::FontId FONT_LIST_LABEL = freeink::ui::GfxRendererTarget::FONT_NOTOSANS_14;
 inline constexpr freeink::ui::FontId FONT_LIST_DETAIL = freeink::ui::GfxRendererTarget::FONT_NOTOSANS_12;
 
+// The mono face for numbers and addresses, unless the text has letters it lacks
+// (Hebrew, Arabic, Thai, Chinese and other scripts after U+0590).
+inline freeink::ui::FontId monoFontFor(const char* text) {
+  for (; *text; ++text) {
+    const auto byte = static_cast<unsigned char>(*text);
+    if (byte >= 0xD6 && byte != 0xE2) return FONT_LIST_DETAIL;  // 0xE2 starts dashes and quotes
+  }
+  return freeink::ui::GfxRendererTarget::FONT_LABEL;
+}
+
 // Bind the uiScale fonts before FreeInkApp's constructor derives its theme
 // metrics from the body font's line height.
 // The title and status faces depend on the theme, so bind again after it changes.

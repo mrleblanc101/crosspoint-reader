@@ -21,7 +21,11 @@ constexpr ThemeMetrics values = [] {
   v.listInset = 12;
   v.listSidePadding = 16;
   v.listSelectionStyle = 0;  // invert fill
-  v.popupCornerRadius = 12;
+  v.popupTopOffsetRatio = 0.46f;
+  v.popupMarginX = 28;
+  v.popupMarginY = 18;
+  v.popupFrameThickness = 4;
+  v.popupCornerRadius = 16;
   v.optionPopupItemSpacing = 4;
   v.optionPopupInnerPadding = 24;
   v.optionPopupSelectionVPadding = 14;
@@ -40,6 +44,7 @@ constexpr ThemeMetrics values = [] {
   v.tabPills = true;
   v.libraryCovers = true;
   v.readerSheets = true;
+  v.controlSheet = true;
   v.pageFooterHeight = 56;
   return v;
 }();
@@ -49,4 +54,7 @@ class NeoTheme : public LyraTheme {
  public:
   void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
                        const char* btn4) const override;
+  Rect popupRect(const GfxRenderer& renderer, const char* message, PopupIcon icon) const override;
+  Rect drawPopup(const GfxRenderer& renderer, const char* message, PopupIcon icon) const override;
+  void fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, int progress) const override;
 };

@@ -7,12 +7,20 @@
 
 ConfirmationActivity::ConfirmationActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                            const std::string& heading, const std::string& body,
-                                           const std::string& cancelLabel, const std::string& confirmLabel)
+                                           const std::string& cancelLabel, const std::string& confirmLabel,
+                                           const freeink::Icon* icon)
     : Activity("Confirmation", renderer, mappedInput),
       heading(heading),
       body(body),
       cancelLabel(cancelLabel),
-      confirmLabel(confirmLabel) {}
+      confirmLabel(confirmLabel),
+      icon(icon) {}
+
+const char* ConfirmationActivity::sheetLabel(const char* label) {
+  return UITheme::getInstance().getMetrics().optionSheet ? label : "";
+}
+
+bool ConfirmationActivity::allowsControlCenter() const { return !UITheme::getInstance().getMetrics().optionSheet; }
 
 void ConfirmationActivity::onEnter() {
   Activity::onEnter();
@@ -30,13 +38,15 @@ void ConfirmationActivity::onEnter() {
     setResult(std::move(res));
     finish();
   });
-  confirmPopup.styleAsPage(MessageIcon::Question);
+  confirmPopup.styleAsPrompt();
+  if (icon) confirmPopup.setTitleIcon(*icon);
 
-  requestUpdate(true);
+  // Deferred: joins the update a popup of the previous screen may have asked for.
+  requestUpdate();
 }
 
 void ConfirmationActivity::render(RenderLock&& lock) {
-  renderer.clearScreen();
+  if (!UITheme::getInstance().getMetrics().optionSheet) renderer.clearScreen();
 
   if (confirmPopup.processRender(renderer, mappedInput)) return;
 

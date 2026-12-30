@@ -44,6 +44,7 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "activities/util/KeyboardLayoutSet.h"
+#include "components/MessagePage.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
@@ -577,7 +578,7 @@ void SettingsActivity::toggleSelectedSetting() {
         // Blocking, like the Library screen's own rebuild: the walk needs the
         // card to itself, so the render task stays locked out.
         RenderLock lock;
-        GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+        showLibraryRebuilding(renderer);
         library::BuildStats stats;
         const bool ok = library::buildLibraryIndex("/", stats, SETTINGS.libraryUseMetadata != 0);
         if (!ok) LOG_ERR("SET", "library index build failed");

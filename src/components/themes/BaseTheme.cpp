@@ -44,7 +44,6 @@ void BaseTheme::setNavigationRow(freeink::ui::ListItem& item) {
 
 // Internal constants
 namespace {
-constexpr int ROUND_BATTERY_SIZE = 30;
 constexpr int bookmarkStatusIconWidth = 16;
 constexpr int bookmarkStatusIconHeight = 14;
 constexpr int bookmarkStatusIconGap = 4;
@@ -69,10 +68,10 @@ struct HeaderBattery {
 };
 HeaderBattery headerBattery;
 
-// The rounded battery of themes with status icons: an outline whose bar follows
-// the level, or the bolt while charging. `x`, `y` is the corner of its 30 px box.
-void drawRoundBattery(freeink::ui::DrawTarget& target, const int x, const int y, const int percent,
-                      const bool charging) {
+}  // namespace
+
+void BaseTheme::drawRoundBattery(freeink::ui::DrawTarget& target, const int x, const int y, const int percent,
+                                 const bool charging) {
   namespace fui = freeink::ui;
   if (charging) {
     target.bitmap(fui::makeRect(x, y, ROUND_BATTERY_SIZE, ROUND_BATTERY_SIZE),
@@ -88,8 +87,6 @@ void drawRoundBattery(freeink::ui::DrawTarget& target, const int x, const int y,
     target.fill(fui::makeRect(x + 5, y + 12, EMPTY_WIDTH + LEVEL_WIDTH * std::min(percent, 100) / 100, 6), ink, 2);
   }
 }
-
-}  // namespace
 
 void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const bool showPercentage) const {
   // Left aligned: icon on left, percentage on right (reader mode)
@@ -844,19 +841,25 @@ void BaseTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount
   }
 }
 
-Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message) const {
+Rect BaseTheme::popupRect(const GfxRenderer& renderer, const char* message, PopupIcon) const {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const int marginX = metrics.popupMarginX;
-  const int marginY = metrics.popupMarginY;
+  const auto style = metrics.popupTextBold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+  const int width = renderer.getTextWidth(UI_12_FONT_ID, message, style) + metrics.popupMarginX * 2;
+  // Scale y position proportionally to screen height
+  return Rect{(renderer.getScreenWidth() - width) / 2,
+              static_cast<int>(renderer.getScreenHeight() * metrics.popupTopOffsetRatio), width,
+              renderer.getLineHeight(UI_12_FONT_ID) + metrics.popupMarginY * 2};
+}
+
+Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message, const PopupIcon icon) const {
+  const auto& metrics = UITheme::getInstance().getMetrics();
   const int frameThickness = metrics.popupFrameThickness;
   const EpdFontFamily::Style popupFontFamily = metrics.popupTextBold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
-  // Scale y position proportionally to screen height
-  const int y = static_cast<int>(renderer.getScreenHeight() * metrics.popupTopOffsetRatio);
-  const int textWidth = renderer.getTextWidth(UI_12_FONT_ID, message, popupFontFamily);
-  const int textHeight = renderer.getLineHeight(UI_12_FONT_ID);
-  const int w = textWidth + marginX * 2;
-  const int h = textHeight + marginY * 2;
-  const int x = (renderer.getScreenWidth() - w) / 2;
+  const Rect rect = popupRect(renderer, message, icon);
+  const int x = rect.x;
+  const int y = rect.y;
+  const int w = rect.width;
+  const int h = rect.height;
 
   const bool useRoundedPopup = metrics.popupCornerRadius > 0;
   if (useRoundedPopup) {
@@ -868,11 +871,11 @@ Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message) cons
     renderer.fillRect(x, y, w, h, false);
   }
 
-  const int textX = x + (w - textWidth) / 2;
-  const int textY = y + marginY + metrics.popupTextBaselineOffsetY;
+  const int textX = x + metrics.popupMarginX;
+  const int textY = y + metrics.popupMarginY + metrics.popupTextBaselineOffsetY;
   renderer.drawText(UI_12_FONT_ID, textX, textY, message, metrics.popupTextInverted, popupFontFamily);
   renderer.displayBuffer();
-  return Rect{x, y, w, h};
+  return rect;
 }
 
 void BaseTheme::fillPopupProgress(const GfxRenderer& renderer, const Rect& layout, const int progress) const {

@@ -24,6 +24,7 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/UITheme.h"
+#include "components/icons/readerSheetIcons.h"
 #include "fontIds.h"
 #include "network/HttpDownloader.h"
 
@@ -774,8 +775,12 @@ void FontDownloadActivity::promptDeleteSelectedFamily() {
   std::string heading = tr(STR_DELETE);
   const auto& family = families_[pendingDeleteFamilyIndex];
   std::string body = str(family.name);
-  startActivityForResult(std::make_unique<ConfirmationActivity>(renderer, mappedInput, heading, body),
-                         [this](const ActivityResult& result) { onDeleteConfirmationResult(result); });
+  app.clearTapFlash();
+  paintUnderSheet();
+  startActivityForResult(
+      std::make_unique<ConfirmationActivity>(renderer, mappedInput, heading, body, tr(STR_CANCEL),
+                                             ConfirmationActivity::sheetLabel(tr(STR_DELETE)), &icon_sheet_delete_28),
+      [this](const ActivityResult& result) { onDeleteConfirmationResult(result); });
 }
 
 void FontDownloadActivity::onDeleteConfirmationResult(const ActivityResult& result) {

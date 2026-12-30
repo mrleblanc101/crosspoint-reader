@@ -4,6 +4,7 @@
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FontDecompressor.h>
+#include <FreeInkUIGfxRenderer.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
 #include <HalDisplay.h>
@@ -601,14 +602,37 @@ static void syncBookOnSleep(const bool allowNetwork) {
 
 #if FREEINK_DEVICE_PICCO
 // Charge strip along the bottom of the retained sleep screen.
+static int sleepChargeStripHeight() {
+  return UITheme::getInstance().getMetrics().statusIcons ? 44 : renderer.getLineHeight(SMALL_FONT_ID) + 12;
+}
+
 static void drawSleepChargeStrip(const bool charging, const uint16_t percent) {
   RenderLock lock;
-  const int h = renderer.getLineHeight(SMALL_FONT_ID) + 12;
+  const int h = sleepChargeStripHeight();
   const int y = renderer.getScreenHeight() - h;
   renderer.fillRect(0, y, renderer.getScreenWidth(), h, false);
+  const char* const label = charging ? tr(STR_CHARGING) : tr(STR_CHARGED);
   char text[48];
-  snprintf(text, sizeof(text), "%s  %u%%", charging ? tr(STR_CHARGING) : tr(STR_CHARGED), percent);
-  renderer.drawCenteredText(SMALL_FONT_ID, y + 6, text);
+  if (UITheme::getInstance().getMetrics().statusIcons) {
+    constexpr int GAP = 10;
+    constexpr int RULE = 2;
+    renderer.fillRect(0, y, renderer.getScreenWidth(), RULE, true);
+    snprintf(text, sizeof(text), "%u%%", percent);
+    const int numberFont = UITheme::statusFontId();
+    const int labelWidth = renderer.getTextWidth(UI_10_FONT_ID, label);
+    const int width = BaseTheme::ROUND_BATTERY_SIZE + 2 * GAP + labelWidth + renderer.getTextWidth(numberFont, text);
+    int x = (renderer.getScreenWidth() - width) / 2;
+    const auto centered = [&](const int height) { return y + RULE + (h - RULE - height) / 2; };
+    freeink::ui::GfxRendererTarget target(renderer);
+    BaseTheme::drawRoundBattery(target, x, centered(BaseTheme::ROUND_BATTERY_SIZE), percent, charging);
+    x += BaseTheme::ROUND_BATTERY_SIZE + GAP;
+    renderer.drawText(UI_10_FONT_ID, x, centered(renderer.getLineHeight(UI_10_FONT_ID)), label);
+    x += labelWidth + GAP;
+    renderer.drawText(numberFont, x, centered(renderer.getLineHeight(numberFont)), text);
+  } else {
+    snprintf(text, sizeof(text), "%s  %u%%", label, percent);
+    renderer.drawCenteredText(SMALL_FONT_ID, y + 6, text);
+  }
   if (!renderer.displayRetainedGrayscaleOverlay(0, y, renderer.getScreenWidth(), h)) {
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   }
@@ -628,7 +652,7 @@ static bool holdSleepWhileUsbPowered() {
   if (!buttonPressed) {
     RenderLock lock;
     if (sleepFrame) memcpy(renderer.getFrameBuffer(), sleepFrame, frameSize);
-    const int h = renderer.getLineHeight(SMALL_FONT_ID) + 12;
+    const int h = sleepChargeStripHeight();
     const int y = renderer.getScreenHeight() - h;
     if (!renderer.displayRetainedGrayscaleOverlay(0, y, renderer.getScreenWidth(), h, true) && sleepFrame) {
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);

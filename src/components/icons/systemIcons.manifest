@@ -1,0 +1,19 @@
+# Neo control centre, transfer and Wi-Fi rows (22 and 28).
+# Regenerate from the repository root with the Lucide icons unpacked in <lucide>:
+#   python3 freeink-sdk/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/systemIcons.manifest \
+#     --svgdir <lucide>/icons \
+#     --sizes 22,28 --out src/components/icons/systemIcons.h
+system-moon = moon
+system-refresh = refresh-cw
+system-pointer = pointer
+system-bluetooth = bluetooth
+system-bluetooth-off = bluetooth-off
+system-wifi-0 = wifi-zero
+system-wifi-1 = wifi-low
+system-wifi-2 = wifi-high
+system-wifi-3 = wifi
+system-wifi-off = wifi-off
+system-lock = lock
+system-plus = plus
+system-done = circle-check

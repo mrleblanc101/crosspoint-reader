@@ -2338,6 +2338,7 @@ HalDisplay::RefreshMode GfxRenderer::applyPromotedRefresh(const HalDisplay::Refr
 }
 
 void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
+  if (displaySuppressed_) return;
   auto elapsed = millis() - start_ms;
   LOG_DBG("GFX", "Time = %lu ms from clearScreen to displayBuffer", elapsed);
   refreshMode = applyPromotedRefresh(refreshMode);
@@ -2349,6 +2350,7 @@ void GfxRenderer::displayBuffer(HalDisplay::RefreshMode refreshMode) const {
 }
 
 void GfxRenderer::displayWindow(int x, int y, int width, int height) const {
+  if (displaySuppressed_) return;
   if (promotedRefreshPending_) {
     displayBuffer();
     return;
@@ -2362,6 +2364,7 @@ void GfxRenderer::displayWindow(int x, int y, int width, int height) const {
 }
 
 void GfxRenderer::displayBufferAsync(HalDisplay::RefreshMode refreshMode) const {
+  if (displaySuppressed_) return;
   refreshMode = applyPromotedRefresh(refreshMode);
 #if CROSSPOINT_GRAY_UI
   if (grayFrameActive_ && displayGrayFrame(refreshMode, /*asyncOk=*/true)) return;

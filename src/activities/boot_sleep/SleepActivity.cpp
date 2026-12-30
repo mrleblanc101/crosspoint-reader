@@ -6,6 +6,7 @@
 #include <Epub.h>
 #include <Epub/converters/PngToFramebufferConverter.h>
 #include <FontCacheManager.h>
+#include <FreeInkUIIcon.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
@@ -27,9 +28,11 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "activities/reader/ReaderUtils.h"
+#include "components/Splash.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/customListIcons.h"
 #include "fontIds.h"
-#include "images/Logo120.h"
 #include "images/MoonIcon.h"
 
 namespace {
@@ -696,12 +699,10 @@ bool selectRandomSleepFile(const char* firstDirPath, const char* secondDirPath, 
 }
 
 bool drawSleepPopupPreservingFrame(GfxRenderer& renderer) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const int frameThickness = metrics.popupFrameThickness;
-  const int popupY = static_cast<int>(renderer.getScreenHeight() * metrics.popupTopOffsetRatio);
-  const int popupHeight = renderer.getLineHeight(UI_12_FONT_ID) + metrics.popupMarginY * 2;
-  const int bandTop = std::max(0, popupY - frameThickness);
-  const int bandBottom = std::min(renderer.getScreenHeight(), popupY + popupHeight + frameThickness);
+  const int frameThickness = UITheme::getInstance().getMetrics().popupFrameThickness;
+  const Rect popup = GUI.popupRect(renderer, tr(STR_ENTERING_SLEEP), PopupIcon::Moon);
+  const int bandTop = std::max(0, popup.y - frameThickness);
+  const int bandBottom = std::min(renderer.getScreenHeight(), popup.y + popup.height + frameThickness);
   const int bandHeight = bandBottom - bandTop;
   const size_t bandBytes = renderer.getRegionByteSize(0, bandTop, renderer.getScreenWidth(), bandHeight);
 
@@ -715,7 +716,7 @@ bool drawSleepPopupPreservingFrame(GfxRenderer& renderer) {
     return false;
   }
 
-  GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
+  GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP), PopupIcon::Moon);
   if (!renderer.copyBufferToRegion(0, bandTop, renderer.getScreenWidth(), bandHeight, savedBand.get(), bandBytes)) {
     LOG_ERR("SLP", "Failed to restore sleep popup background");
     return false;
@@ -784,10 +785,10 @@ void SleepActivity::onEnter() {
   // Show popup with reader orientation only when going to sleep from reader
   if (APP_STATE.lastSleepFromReader) {
     ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
-    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
+    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP), PopupIcon::Moon);
     renderer.setOrientation(GfxRenderer::Orientation::Portrait);
   } else {
-    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
+    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP), PopupIcon::Moon);
   }
   // Under the popup, before the sleep screen replaces it (see above). Quick
   // Resume keeps its frame, so it never measures.
@@ -899,13 +900,8 @@ void SleepActivity::renderDefaultSleepScreen() const {
     renderBlankSleepScreen();
   }
 
-  const auto pageWidth = renderer.getScreenWidth();
-  const auto pageHeight = renderer.getScreenHeight();
-
   renderer.clearScreen();
-  renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
-  renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSPOINT), true, EpdFontFamily::BOLD);
-  renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_SLEEPING));
+  drawSplash(renderer, tr(STR_SLEEPING));
 
   // Make sleep screen dark unless light is selected in settings
   if (SETTINGS.sleepScreen != CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT) {
@@ -1214,8 +1210,26 @@ void SleepActivity::renderLastScreenSleepScreen() const {
   const int d = std::max(0, radius - bottom);
   const int intrusion =
       radius > 0 ? static_cast<int>(std::ceil(radius - std::sqrt(static_cast<float>(radius * radius - d * d)))) : 0;
-  renderer.drawImage(MoonIcon, std::max(left, intrusion), renderer.getScreenHeight() - bottom - MOONICON_HEIGHT,
-                     MOONICON_WIDTH, MOONICON_HEIGHT);
+  if (UITheme::getInstance().getMetrics().statusIcons) {
+    // Over the battery, with a paper edge that keeps it apart from the page.
+    constexpr int MARGIN = 6;
+    constexpr int EDGE = 5;
+    constexpr int WIDTH = 84;
+    constexpr int HEIGHT = 40;
+    const int x = std::max(left, intrusion) + MARGIN;
+    const int y = renderer.getScreenHeight() - bottom - MARGIN - HEIGHT;
+    renderer.fillRoundedRect(x - EDGE, y - EDGE, WIDTH + 2 * EDGE, HEIGHT + 2 * EDGE, HEIGHT / 2 + EDGE, Color::White);
+    renderer.fillRoundedRect(x, y, WIDTH, HEIGHT, HEIGHT / 2, Color::Black);
+    namespace fui = freeink::ui;
+    fui::GfxRendererTarget target = makeUiTarget(renderer);
+    target.bitmap(fui::makeRect(x + (WIDTH - icon_moon_filled_32.w) / 2, y + (HEIGHT - icon_moon_filled_32.h) / 2,
+                                icon_moon_filled_32.w, icon_moon_filled_32.h),
+                  fui::bitmapFromIcon(icon_moon_filled_32), fui::BitmapMode::Center,
+                  fui::Paint::solid(fui::Color::White));
+  } else {
+    renderer.drawImage(MoonIcon, std::max(left, intrusion), renderer.getScreenHeight() - bottom - MOONICON_HEIGHT,
+                       MOONICON_WIDTH, MOONICON_HEIGHT);
+  }
   // Only the moon differs from the displayed frame, so a differential FAST
   // update adds it without the flashing clean pass (which sweeps the panel
   // through the inverse — a full white flash on a night-mode page).

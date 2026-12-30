@@ -85,6 +85,12 @@ struct Radio {
   void disconnect() {}
 } WiFi;
 struct WifiSelectionActivity;
+enum class MessageButton { None, Action, Secondary };
+struct UITheme {
+  bool optionSheet = false;
+  static UITheme& getInstance() { static UITheme theme; return theme; }
+  const UITheme& getMetrics() const { return *this; }
+};
 struct RenderLock {
   explicit RenderLock(WifiSelectionActivity&) {}
   ~RenderLock() {}
@@ -101,6 +107,10 @@ struct WifiSelectionActivity {
   int scans = 0;
   int listFrames = 0;
   bool joinSucceeds = true;
+  MessageButton tapped = MessageButton::None;
+  bool messagePages() const { return UITheme::getInstance().optionSheet; }
+  MessageButton tappedMessageButton() const { return tapped; }
+  bool tappedMessageAction() const { return tapped == MessageButton::Action; }
   void requestUpdate() {}
   void showNetworkListFromAutoConnect() { state = WifiSelectionState::NETWORK_LIST; }
   void checkConnectionStatus() {
@@ -126,6 +136,24 @@ struct WifiSelectionActivity {
 };
 """ + show_prompts + "\nvoid WifiSelectionActivity::loop() {\n" + connecting + loop_states + "  ++listFrames;\n}\n" + r"""
 int main() {
+  {  // The sheet lists the safe answer first and still starts on the one that saves.
+    UITheme::getInstance().optionSheet = true;
+    WifiSelectionActivity wifi;
+    wifi.showSavePrompt();
+    assert(wifi.prompt.ownedStrings[1] == "STR_YES" && wifi.prompt.selectedIndex == 1);
+    wifi.press(Button::Confirm);
+    wifi.release(Button::Confirm);
+    assert(wifi.completed == 1 && WIFI_STORE.added == 1);
+
+    // Its message pages take taps: Show Networks leaves a manual connection and a failure.
+    WifiSelectionActivity connecting;
+    connecting.state = WifiSelectionState::CONNECTING;
+    connecting.tapped = MessageButton::Action;
+    connecting.loop();
+    assert(connecting.state == WifiSelectionState::NETWORK_LIST);
+    UITheme::getInstance().optionSheet = false;
+    WIFI_STORE = {};
+  }
   {  // The default answer saves the password, on the release and only once.
     WifiSelectionActivity wifi;
     wifi.showSavePrompt();

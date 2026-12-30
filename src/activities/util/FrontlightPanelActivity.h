@@ -11,7 +11,8 @@
 // of quick-setting icons — night mode, ghost-cleanup refresh, reading
 // orientation, reader touch controls, and Bluetooth. Enabled toggles have filled
 // rounded squares; all other controls are outlined. The grabber sits
-// along the panel's bottom edge, the edge the sheet is dragged from.
+// along the panel's bottom edge, the edge the sheet is dragged from. Themes with
+// ThemeMetrics::controlSheet name the tiles and leave out the orientation.
 class FrontlightPanelActivity final : public Activity, private UiAppHost {
   ButtonNavigator buttonNavigator;
 
@@ -32,6 +33,7 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   // remembered value. Seeded from the setting in onEnter().
   uint8_t touchModeRestore = CrossPointSettings::TOUCH_READER_ON;
   int panelBottom = 0;
+  int sliderTrackWidth = 0;  // of the sheet layout, once drawn
 
   // Quick settings, left to right: night mode, refresh, orientation, touch, Bluetooth.
   static constexpr int kTileCount = 5;
@@ -54,6 +56,17 @@ class FrontlightPanelActivity final : public Activity, private UiAppHost {
   void addSliderRow(UiScreen& screen, const char* label, uint8_t value, freeink::ui::ActionId sliderAction,
                     freeink::ui::ActionId stepAction, bool showToggle);
   int computePanelBottom() const;
+  // The same controls in the look of the theme's sheets (ThemeMetrics::controlSheet):
+  // a panel under the status bar with named tiles. Reading orientation is in the
+  // reader menu there.
+  void buildSheet(UiScreen& screen);
+  void addSheetSlider(UiScreen& screen, int top, const char* label, uint8_t value, uint8_t minimum,
+                      freeink::ui::ActionId sliderAction, freeink::ui::ActionId stepAction);
+  void addSheetTiles(UiScreen& screen, int top);
+  int sheetTop() const;
+  int sheetTilesTop() const;
+  uint8_t percentAt(int16_t permille, uint8_t minimum) const;
+  bool tileOwnedBySwitch(int id) const;
   void adjustBrightness(int delta);
   void adjustWarmth(int delta);
   void toggleLight();

@@ -1,6 +1,7 @@
 #include "Activity.h"
 
 #include "ActivityManager.h"
+#include "components/UITheme.h"
 
 void Activity::onEnter() { LOG_DBG("ACT", "Entering activity: %s", name.c_str()); }
 
@@ -9,6 +10,17 @@ void Activity::onExit() { LOG_DBG("ACT", "Exiting activity: %s", name.c_str()); 
 void Activity::requestUpdate(bool immediate) { activityManager.requestUpdate(immediate); }
 
 void Activity::requestUpdateAndWait() { activityManager.requestUpdateAndWait(); }
+
+void Activity::paintUnderSheet() {
+  if (!UITheme::getInstance().getMetrics().optionSheet) return;
+  {
+    // Let a frame in progress reach the screen first.
+    RenderLock lock(*this);
+    renderer.setDisplaySuppressed(true);
+  }
+  activityManager.requestUpdateAndWait();
+  renderer.setDisplaySuppressed(false);
+}
 
 void Activity::onGoHome(HomeMenuItem item) { activityManager.goHome(item); }
 

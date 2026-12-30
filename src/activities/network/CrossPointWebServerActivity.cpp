@@ -8,6 +8,7 @@
 #include <I18n.h>
 #include <WiFi.h>
 
+#include <algorithm>
 #include <cstddef>
 
 #include "MappedInputManager.h"
@@ -15,6 +16,8 @@
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
 #include "activities/network/CalibreConnectActivity.h"
+#include "activities/network/TransferUi.h"
+#include "components/MessagePage.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/PluginEvents.h"
@@ -52,15 +55,6 @@ void restartMdns(const char* hostname, const char* tag) {
   }
 }
 
-// 0..4 bars from RSSI (dBm), with 3 dBm hysteresis on currentBars to suppress flicker.
-int barsForRssi(int rssi, int currentBars) {
-  static constexpr int RISE_DBM[] = {-85, -75, -65, -55};
-  static constexpr int FALL_DBM[] = {-88, -78, -68, -58};
-  int bars = std::clamp(currentBars, 0, 4);
-  while (bars < 4 && rssi >= RISE_DBM[bars]) bars++;
-  while (bars > 0 && rssi < FALL_DBM[bars - 1]) bars--;
-  return bars;
-}
 }  // namespace
 
 void CrossPointWebServerActivity::onEnter() {
@@ -325,7 +319,7 @@ void CrossPointWebServerActivity::startWebServer() {
   if (webServer->isRunning()) {
     state = WebServerActivityState::SERVER_RUNNING;
     LOG_DBG("WEBACT", "Web server started successfully");
-    lastWifiBars = isApMode ? 0 : barsForRssi(WiFi.RSSI(), 0);
+    lastWifiBars = isApMode ? 0 : transfer_ui::signalBars(WiFi.RSSI(), 0);
 
     // The device is online: deliver queued plugin events through their
     // manifest handlers. STA only (AP mode has no internet route); bounded by
@@ -388,7 +382,7 @@ void CrossPointWebServerActivity::loop() {
           if (rssi < -75) {
             LOG_DBG("WEBACT", "Warning: Weak WiFi signal: %d dBm", rssi);
           }
-          const int bars = barsForRssi(rssi, lastWifiBars);
+          const int bars = transfer_ui::signalBars(rssi, lastWifiBars);
           if (bars != lastWifiBars) {
             lastWifiBars = bars;
             repaint = true;
@@ -459,7 +453,13 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
     GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight},
                    isApMode ? tr(STR_HOTSPOT_MODE) : tr(STR_FILE_TRANSFER), nullptr);
 
-    if (state == WebServerActivityState::SERVER_RUNNING) {
+    if (metrics.messagePages) {
+      if (state == WebServerActivityState::SERVER_RUNNING) {
+        renderServerPage();
+      } else {
+        drawMessagePage(renderer, {.icon = MessageIcon::Hotspot, .heading = tr(STR_STARTING_HOTSPOT)});
+      }
+    } else if (state == WebServerActivityState::SERVER_RUNNING) {
       GUI.drawSubHeader(renderer, Rect{0, metrics.topPadding + metrics.headerHeight, pageWidth, metrics.tabBarHeight},
                         connectedSSID.c_str());
       renderServerRunning();
@@ -470,6 +470,23 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
     }
     renderer.displayBuffer();
   }
+}
+
+void CrossPointWebServerActivity::renderServerPage() const {
+  const std::string hostnameUrl = std::string("http://") + AP_HOSTNAME + ".local/";
+  if (isApMode) {
+    // follows spec at https://github.com/zxing/zxing/wiki/Barcode-Contents#wi-fi-network-config-android-ios-11
+    transfer_ui::drawHotspot(renderer, connectedSSID, "WIFI:T:nopass;S:" + connectedSSID + ";;", hostnameUrl,
+                             tr(STR_OR_HTTP_PREFIX) + connectedIP + "/");
+  } else {
+    const bool wifiUp = WiFi.status() == WL_CONNECTED && consecutiveDisconnects == 0;
+    transfer_ui::drawNetworkLine(renderer, wifiUp ? std::max(1, lastWifiBars) : 0, connectedSSID.c_str(),
+                                 wifiUp ? tr(STR_CONNECTED) : tr(STR_RECONNECTING));
+    transfer_ui::drawWebAddress(renderer, "http://" + connectedIP + "/",
+                                std::string(tr(STR_OR_HTTP_PREFIX)) + AP_HOSTNAME + ".local/");
+  }
+  const auto labels = mappedInput.mapLabels(tr(STR_EXIT), "", "", "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 
 void CrossPointWebServerActivity::renderServerRunning() const {

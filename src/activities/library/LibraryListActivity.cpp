@@ -22,11 +22,13 @@
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/CatalogScreens.h"
+#include "components/MessagePage.h"
 #include "components/PageFooter.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
 #include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
+#include "components/icons/readerSheetIcons.h"
 #include "components/icons/search32.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
@@ -113,7 +115,7 @@ void LibraryListActivity::onEnter() {
                              index.header().metadataEnabled != readMetadata;
   if (rebuildNeeded) {
     index.close();
-    GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+    showLibraryRebuilding(renderer);
     rebuildIndex();
     if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot open library index");
   }
@@ -369,7 +371,7 @@ void LibraryListActivity::swipeDelete(const int entry) {
 // the filter) around it.
 void LibraryListActivity::promptRebuildIndex() {
   RenderLock lock(*this);
-  GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+  showLibraryRebuilding(renderer);
   index.close();
   rebuildIndex();
   if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot open library index");
@@ -392,8 +394,13 @@ void LibraryListActivity::resetAfterRebuild() {
 }
 
 void LibraryListActivity::promptRemoveRecentBook(const std::string& path, const std::string& title) {
+  app.clearTapFlash();
+  paintUnderSheet();
   const bool reopenIndex = index.isOpen();
-  index.close();
+  {
+    RenderLock lock(*this);
+    index.close();
+  }
   auto confirmation =
       makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_REMOVE_FROM_RECENTS), title);
   if (!confirmation) {
@@ -431,10 +438,16 @@ void LibraryListActivity::promptDeleteBook(const int entry) {
 }
 
 void LibraryListActivity::promptDeleteBookByPath(const std::string& path, const std::string& title) {
+  app.clearTapFlash();
+  paintUnderSheet();
   // The dialog and the delete both want the card; reopen when we resume.
-  index.close();
+  {
+    RenderLock lock(*this);
+    index.close();
+  }
   auto confirmation =
-      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_ITEM_CONFIRM), title);
+      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_ITEM_CONFIRM), title, tr(STR_CANCEL),
+                                              ConfirmationActivity::sheetLabel(tr(STR_DELETE)), &icon_sheet_delete_28);
   if (!confirmation) {
     LOG_ERR("LIB", "OOM: delete confirmation");
     if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot reopen library index");
@@ -452,7 +465,7 @@ void LibraryListActivity::promptDeleteBookByPath(const std::string& path, const 
         LOG_DBG("LIB", "deleting %s", path.c_str());
         if (!removeBookFile(path)) LOG_ERR("LIB", "cannot delete %s", path.c_str());
         RECENT_BOOKS.removeByPath(path);  // saves on removal
-        GUI.drawPopup(renderer, tr(STR_LIBRARY_REBUILDING));
+        showLibraryRebuilding(renderer);
         rebuildIndex();
       }
       if (!index.open(library::libraryIndexPath())) LOG_ERR("LIB", "cannot reopen library index");

@@ -5,6 +5,7 @@
 #include <HalMemory.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 
 namespace BidiUtils {
@@ -133,6 +134,7 @@ class GfxRenderer {
   // One-shot refresh promotion (see promoteNextRefresh). Mutable because
   // Display entry points are const but must consume the flag.
   mutable bool promotedRefreshPending_ = false;
+  std::atomic<bool> displaySuppressed_{false};
   mutable HalDisplay::RefreshMode promotedRefresh_ = HalDisplay::FAST_REFRESH;
   // Swap in (and clear) the promoted mode, if one is pending.
   HalDisplay::RefreshMode applyPromotedRefresh(HalDisplay::RefreshMode refreshMode) const;
@@ -322,6 +324,9 @@ class GfxRenderer {
   // Always returns logical UI units, independent of the render task's PhysicalScope.
   void tapToLogical(float nx, float ny, int& outX, int& outY) const;
   void displayBuffer(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
+  // While suppressed, displayBuffer(), displayBufferAsync() and displayWindow()
+  // leave the panel alone: a screen can paint what a sheet will cover.
+  void setDisplaySuppressed(const bool suppressed) { displaySuppressed_ = suppressed; }
   // One-shot: the next displayBuffer(), displayBufferAsync(), or
   // displayGrayscaleBase() call uses `mode`
   // instead of what its caller asked for, then the override clears itself.

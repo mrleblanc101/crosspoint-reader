@@ -10,4 +10,8 @@ class CrashActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+
+ private:
+  // Themes with full-screen messages: icon, heading, the facts in a box, a button.
+  void renderPage() const;
 };

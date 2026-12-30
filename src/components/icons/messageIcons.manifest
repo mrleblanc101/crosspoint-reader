@@ -6,4 +6,9 @@
 message-done = circle-check
 message-error = triangle-alert
 message-busy = refresh-cw
-message-question = circle-question-mark
+message-wifi = wifi
+message-wifi-off = wifi-off
+message-hotspot = radio-tower
+message-library = library
+message-usb = usb
+message-image = image-off

@@ -27,6 +27,8 @@ class UsbDriveActivity final : public Activity, private UiAppHost {
 
   static void driveScreen(UiScreen& screen, void* user);
   void buildDriveScreen(UiScreen& screen) const;
+  // The same messages on themes with full-screen messages.
+  void renderPage() const;
   void restartToHome();
 
   State state = State::Unsupported;

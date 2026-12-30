@@ -13,9 +13,12 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "WifiCredentialStore.h"
+#include "activities/network/TransferUi.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/MessagePage.h"
+#include "components/PageFooter.h"
 #include "components/UITheme.h"
+#include "components/icons/systemIcons.h"
 #include "fontIds.h"
 #include "util/PluginEvents.h"
 
@@ -24,6 +27,10 @@ namespace fui = freeink::ui;
 namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_SCAN = 2;
+
+// Themes with full-screen messages show networks as rows with a signal icon and
+// a note, and offer Cancel and Show Networks while a connection is being made.
+bool messagePages() { return UITheme::getInstance().getMetrics().messagePages; }
 }  // namespace
 
 WifiSelectionActivity::WifiSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -89,14 +96,13 @@ void WifiSelectionActivity::onEnter() {
   // on the STA netif already existing, but this screen is entered while WiFi
   // is often still off (notably after an X4 Pro WiFi session).
   uint8_t mac[6] = {};
-  char macStr[64];
+  char macStr[18];
   const esp_err_t macResult = esp_read_mac(mac, ESP_MAC_WIFI_STA);
   if (macResult == ESP_OK) {
-    snprintf(macStr, sizeof(macStr), "%s %02x-%02x-%02x-%02x-%02x-%02x", tr(STR_MAC_ADDRESS), mac[0], mac[1], mac[2],
-             mac[3], mac[4], mac[5]);
+    snprintf(macStr, sizeof(macStr), "%02x-%02x-%02x-%02x-%02x-%02x", mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
   } else {
     LOG_ERR("WIFI", "Failed to read station MAC (err=%d)", static_cast<int>(macResult));
-    snprintf(macStr, sizeof(macStr), "%s --", tr(STR_MAC_ADDRESS));
+    snprintf(macStr, sizeof(macStr), "--");
   }
   cachedMacAddress = std::string(macStr);
 
@@ -273,8 +279,23 @@ void WifiSelectionActivity::rebuildNetworkRowItems() {
   networkStatuses.assign(networks.size(), std::string());
   networkRowItems.clear();
   networkRowItems.reserve(networks.size());
+  const bool described = messagePages();
+  static const fui::BitmapRef lock = fui::bitmapFromIcon(icon_system_lock_22);
+  static const freeink::Icon* const signals[] = {&icon_system_wifi_0_28, &icon_system_wifi_1_28, &icon_system_wifi_2_28,
+                                                 &icon_system_wifi_3_28};
   for (size_t i = 0; i < networks.size(); i++) {
     const auto& network = networks[i];
+    if (described) {
+      fui::ListItem item;
+      item.label = network.isHiddenPlaceholder ? tr(STR_ADD_HIDDEN_NETWORK) : network.ssid.c_str();
+      item.icon = fui::bitmapFromIcon(
+          network.isHiddenPlaceholder ? icon_system_plus_28 : *signals[transfer_ui::signalLevel(network.rssi) - 1]);
+      if (network.hasSavedPassword) item.subtitle = tr(STR_NETWORK_SAVED);
+      if (network.isEncrypted && !network.isHiddenPlaceholder) item.valueIcon = &lock;
+      item.actionValue = static_cast<int16_t>(i);
+      networkRowItems.push_back(item);
+      continue;
+    }
     if (!network.isHiddenPlaceholder) {
       networkStatuses[i] = std::string(network.hasSavedPassword ? "+ " : "") + (network.isEncrypted ? "* " : "") +
                            getSignalStrengthIndicator(network.rssi);
@@ -575,12 +596,14 @@ void WifiSelectionActivity::checkConnectionStatus() {
 void WifiSelectionActivity::loop() {
   // Check scan progress
   if (state == WifiSelectionState::SCANNING) {
-    if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    const MessageButton tapped = autoConnecting ? tappedMessageButton() : MessageButton::None;
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back) || tapped == MessageButton::Secondary) {
       WiFi.scanDelete();
       onComplete(false);
       return;
     }
-    if (autoConnecting && mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
+    if (autoConnecting &&
+        (mappedInput.wasPressed(MappedInputManager::Button::Confirm) || tapped == MessageButton::Action)) {
       autoConnecting = false;
       manualNetworkListRequested = true;
       requestUpdate();
@@ -591,13 +614,14 @@ void WifiSelectionActivity::loop() {
 
   // Check connection progress
   if (state == WifiSelectionState::CONNECTING || state == WifiSelectionState::AUTO_CONNECTING) {
-    if (state == WifiSelectionState::AUTO_CONNECTING) {
-      if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    if (state == WifiSelectionState::AUTO_CONNECTING || messagePages()) {
+      const MessageButton tapped = tappedMessageButton();
+      if (mappedInput.wasPressed(MappedInputManager::Button::Back) || tapped == MessageButton::Secondary) {
         WiFi.disconnect();
         onComplete(false);
         return;
       }
-      if (mappedInput.wasPressed(MappedInputManager::Button::Confirm)) {
+      if (mappedInput.wasPressed(MappedInputManager::Button::Confirm) || tapped == MessageButton::Action) {
         showNetworkListFromAutoConnect();
         return;
       }
@@ -660,7 +684,7 @@ void WifiSelectionActivity::loop() {
     // The forget prompt's buttons and the list's Confirm act on the release, so
     // leave on the release too.
     if (mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-        mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+        mappedInput.wasReleased(MappedInputManager::Button::Confirm) || tappedMessageAction()) {
       // If we were auto-connecting or using a saved credential, offer to forget
       // the network
       if (autoConnecting || usedSavedPassword) {
@@ -747,6 +771,19 @@ void WifiSelectionActivity::loop() {
   }
 }
 
+MessageButton WifiSelectionActivity::tappedMessageButton() const {
+  int x = 0;
+  int y = 0;
+  if (!messagePages() || !mappedInput.wasScreenTapped(x, y)) return MessageButton::None;
+  return messagePageButtonAt(renderer, x, y);
+}
+
+bool WifiSelectionActivity::tappedMessageAction() const {
+  int x = 0;
+  int y = 0;
+  return messagePages() && mappedInput.wasScreenTapped(x, y) && messagePageActionAt(renderer, x, y);
+}
+
 std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi) {
   // Convert RSSI to signal bars representation
   if (rssi >= -50) {
@@ -779,14 +816,20 @@ void WifiSelectionActivity::render(RenderLock&&) {
   // so 32 truncated it. See ClockSyncActivity for the same class of bug.
   char countStr[64];
   snprintf(countStr, sizeof(countStr), tr(STR_NETWORKS_FOUND), realNetworkCount);
+  // The full-page messages stand alone; the count belongs to the list.
+  const bool counted = !messagePages() || state == WifiSelectionState::NETWORK_LIST ||
+                       state == WifiSelectionState::SAVE_PROMPT || state == WifiSelectionState::FORGET_PROMPT;
   // drawHeader self-insets by the board's viewable margins, so it takes the
   // full-width rect at metrics.topPadding that every other caller uses; the
   // safe-area `screen` would inset it twice.
   GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
-                 tr(STR_WIFI_NETWORKS), countStr);
-  GUI.drawSubHeader(renderer,
-                    Rect{screen.x, metrics.topPadding + metrics.headerHeight, screen.width, metrics.tabBarHeight},
-                    cachedMacAddress.c_str());
+                 tr(STR_WIFI_NETWORKS), counted ? countStr : nullptr);
+  if (!messagePages()) {
+    const std::string macLine = std::string(tr(STR_MAC_ADDRESS)) + " " + cachedMacAddress;
+    GUI.drawSubHeader(renderer,
+                      Rect{screen.x, metrics.topPadding + metrics.headerHeight, screen.width, metrics.tabBarHeight},
+                      macLine.c_str());
+  }
 
   switch (state) {
     case WifiSelectionState::AUTO_CONNECTING:
@@ -809,6 +852,11 @@ void WifiSelectionActivity::render(RenderLock&&) {
       break;
     case WifiSelectionState::SAVE_PROMPT:
     case WifiSelectionState::FORGET_PROMPT:
+      // The sheet covers the lower part; show the networks above it.
+      if (UITheme::getInstance().getMetrics().optionSheet) {
+        app.clearTapFlash();
+        renderUi();
+      }
       prompt.processRender(renderer, mappedInput);
       return;
     case WifiSelectionState::CONNECTION_FAILED:
@@ -826,6 +874,10 @@ void WifiSelectionActivity::listScreen(UiScreen& screen, void* user) {
 void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+  if (messagePages()) {
+    buildDescribedList(screen);
+    return;
+  }
   // Content below the header + MAC sub-band, above the legend line.
   screen.setContentMarginFromScreen(fui::Insets{
       static_cast<int16_t>(safe.y + metrics.topPadding + metrics.headerHeight + metrics.tabBarHeight +
@@ -874,13 +926,40 @@ void WifiSelectionActivity::buildListScreen(UiScreen& screen) {
   screen.list(props);
 }
 
+void WifiSelectionActivity::buildDescribedList(UiScreen& screen) {
+  screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  drawInfoBar(screen.target(), screen.takeBottom(static_cast<int16_t>(metrics.pageFooterHeight)),
+              message_page::withoutTrailingColon(tr(STR_MAC_ADDRESS)).c_str(), cachedMacAddress.c_str());
+  // The list always ends with the hidden-network row, so it is only empty while
+  // a sheet covers a screen that has not scanned yet.
+  if (networkRowItems.empty()) return;
+
+  fui::ListProps props = makeListProps();
+  props.items = networkRowItems.data();
+  props.count = static_cast<uint16_t>(networkRowItems.size());
+  props.action = ACTION_ROW;
+  props.inputMask = fui::InputTouch | fui::InputLongPress;
+  props.rowHeight = 72;
+  props.labelText = screen.theme().smallText;
+  props.labelText.maxLines = 2;
+  listNav.selected = static_cast<int>(selectedNetworkIndex);
+  props.partialTrailingRow = true;
+  screen.syncListViewport(listNav, props, static_cast<int>(networkRowItems.size()));
+  screen.list(props);
+}
+
 void WifiSelectionActivity::showSavePrompt() {
-  const char* options[] = {tr(STR_YES), tr(STR_NO)};
+  // Sheets keep the answer the question is about on the right.
+  const int save = UITheme::getInstance().getMetrics().optionSheet ? 1 : 0;
+  const char* options[2];
+  options[save] = tr(STR_YES);
+  options[1 - save] = tr(STR_NO);
   const std::string network = std::string(tr(STR_NETWORK_PREFIX)) + selectedSSID;
   prompt.showMessage(
-      tr(STR_CONNECTED), tr(STR_SAVE_PASSWORD), options, 2, 0,
-      [this](const int idx) {
-        if (idx != 0) return;
+      tr(STR_CONNECTED), tr(STR_SAVE_PASSWORD), options, 2, save,
+      [this, save](const int idx) {
+        if (idx != save) return;
         RenderLock lock(*this);
         WIFI_STORE.addCredential(selectedSSID, enteredPassword);
       },
@@ -914,9 +993,11 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
     UITheme::drawCenteredText(renderer, *screen, SMALL_FONT_ID, top + height + 10, tr(STR_PRESS_OK_SCAN));
   }
 
-  GUI.drawHelpText(renderer,
-                   Rect{screen->x, screen->y + screen->height - metrics->contentSidePadding - 15, screen->width, 20},
-                   tr(STR_NETWORK_LEGEND));
+  if (!messagePages()) {
+    GUI.drawHelpText(renderer,
+                     Rect{screen->x, screen->y + screen->height - metrics->contentSidePadding - 15, screen->width, 20},
+                     tr(STR_NETWORK_LEGEND));
+  }
 
   const bool hasSavedPassword = !networks.empty() && networks[selectedNetworkIndex].hasSavedPassword;
   const char* forgetLabel = hasSavedPassword ? tr(STR_FORGET_BUTTON) : "";
@@ -934,7 +1015,10 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
 
   if (state == WifiSelectionState::SCANNING) {
     const char* statusText = autoConnecting ? tr(STR_FINDING_SAVED_WIFI) : tr(STR_SCANNING);
-    if (!drawMessagePage(renderer, {.icon = MessageIcon::Busy, .heading = statusText})) {
+    const char* const show = autoConnecting ? tr(STR_SHOW_NETWORK_LIST) : nullptr;
+    const char* const cancel = autoConnecting ? tr(STR_CANCEL) : nullptr;
+    if (!drawMessagePage(renderer,
+                         {.icon = MessageIcon::Wifi, .heading = statusText, .action = show, .secondary = cancel})) {
       const Rect statusBounds{statusX, screen->y, statusWidth, screen->height};
       UITheme::drawCenteredWrappedText(renderer, statusBounds, UI_10_FONT_ID, statusText, MAX_STATUS_LINES);
     }
@@ -944,16 +1028,20 @@ void WifiSelectionActivity::renderConnecting(const Rect* screen, const ThemeMetr
     }
   } else {
     const char* statusText = autoConnecting ? tr(STR_CONNECTING_SAVED_WIFI) : tr(STR_CONNECTING);
-    if (!drawMessagePage(renderer, {.icon = MessageIcon::Busy, .heading = statusText, .body = selectedSSID.c_str()})) {
+    const std::string target = tr(STR_TO_PREFIX) + selectedSSID;
+    if (!drawMessagePage(renderer, {.icon = MessageIcon::Wifi,
+                                    .heading = statusText,
+                                    .body = target.c_str(),
+                                    .action = tr(STR_SHOW_NETWORK_LIST),
+                                    .secondary = tr(STR_CANCEL)})) {
       const Rect statusBounds{statusX, screen->y, statusWidth, top - metrics->verticalSpacing - screen->y};
       UITheme::drawCenteredWrappedText(renderer, statusBounds, UI_12_FONT_ID, statusText, MAX_STATUS_LINES, true,
                                        EpdFontFamily::BOLD, UITheme::TextVerticalAlignment::BOTTOM);
 
-      const std::string ssidInfo =
-          renderer.truncatedText(UI_10_FONT_ID, (std::string(tr(STR_TO_PREFIX)) + selectedSSID).c_str(), statusWidth);
+      const std::string ssidInfo = renderer.truncatedText(UI_10_FONT_ID, target.c_str(), statusWidth);
       UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top, ssidInfo.c_str());
     }
-    if (autoConnecting) {
+    if (autoConnecting || messagePages()) {
       const auto labels = mappedInput.mapLabels(tr(STR_CANCEL), tr(STR_SHOW_NETWORKS), "", "");
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     }
@@ -983,16 +1071,18 @@ void WifiSelectionActivity::renderConnectionFailed(const Rect* screen, const The
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = screen->y + (screen->height - height * 2) / 2;
 
-  if (!drawMessagePage(
-          renderer,
-          {.icon = MessageIcon::Error, .heading = tr(STR_CONNECTION_FAILED), .body = connectionError.c_str()})) {
+  if (!drawMessagePage(renderer, {.icon = MessageIcon::WifiOff,
+                                  .heading = tr(STR_CONNECTION_FAILED),
+                                  .body = connectionError.c_str(),
+                                  .action = tr(STR_SHOW_NETWORK_LIST)})) {
     UITheme::drawCenteredText(renderer, *screen, UI_12_FONT_ID, top - 20, tr(STR_CONNECTION_FAILED), true,
                               EpdFontFamily::BOLD);
     UITheme::drawCenteredText(renderer, *screen, UI_10_FONT_ID, top + 20, connectionError.c_str());
   }
 
   // Use centralized button hints
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_DONE), "", "");
+  const auto labels =
+      mappedInput.mapLabels(tr(STR_BACK), messagePages() ? tr(STR_SHOW_NETWORKS) : tr(STR_DONE), "", "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 

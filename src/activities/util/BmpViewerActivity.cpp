@@ -3,6 +3,7 @@
 #include <Bitmap.h>
 #include <Epub/converters/JpegToFramebufferConverter.h>
 #include <Epub/converters/PngToFramebufferConverter.h>
+#include <FreeInkUIIcon.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
@@ -12,10 +13,18 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <cstdio>
 
 #include "CrossPointSettings.h"
 #include "activities/util/ConfirmationActivity.h"
+#include "components/HeaderBackTapTarget.h"
+#include "components/MessagePage.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/headerIcons.h"
+#include "components/icons/listIcons.h"
+#include "components/icons/navIcons.h"
+#include "components/icons/systemIcons.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
 
@@ -37,6 +46,9 @@ RenderConfig fitImage(const ImageDimensions& dimensions, const GfxRenderer& rend
   config.useExactDimensions = true;
   return config;
 }
+
+constexpr int BAR_HEIGHT = 64;
+constexpr int BAR_BUTTON = 64;
 
 bool overlaySleepMode() {
   const uint8_t mode = SETTINGS.sleepScreen;
@@ -132,6 +144,7 @@ bool BmpViewerActivity::renderImage() {
       if (!decoder.decodeToFramebuffer(filePath, renderer, config)) return false;
     }
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+    if (barsShown) drawBars();
     return true;
   };
 
@@ -175,19 +188,39 @@ void BmpViewerActivity::onEnter() {
     loadSiblingImages();
   }
 
+  showImage(/*withProgress=*/true);
+}
+
+void BmpViewerActivity::showFailure(const StrId message) {
+  failed = true;
+  barsShown = false;
+  renderer.clearScreen();
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  if (metrics.messagePages) {
+    GUI.drawHeader(renderer, Rect{0, metrics.topPadding, renderer.getScreenWidth(), metrics.headerHeight},
+                   filePath.substr(filePath.find_last_of('/') + 1).c_str());
+    drawMessagePage(renderer, {.icon = MessageIcon::Image, .heading = I18N.get(message), .action = tr(STR_BACK)});
+  } else {
+    renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, I18N.get(message));
+  }
+  const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
+  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+}
+
+void BmpViewerActivity::showImage(const bool withProgress) {
+  failed = false;
+  if (usesBars()) HeaderBackTapTarget::clear();
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
-  Rect popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
-  GUI.fillPopupProgress(renderer, popupRect, 20);  // Initial 20% progress
+  Rect popupRect;
+  if (withProgress) {
+    popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
+    GUI.fillPopupProgress(renderer, popupRect, 20);  // Initial 20% progress
+  }
   if (FsHelpers::hasPngExtension(filePath) || FsHelpers::hasJpgExtension(filePath)) {
     renderer.clearScreen();
-    if (!renderImage()) {
-      renderer.clearScreen();
-      renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, tr(STR_FILE_OPEN_FAILED));
-      const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-      GUI.drawButtonHints(renderer, labels.btn1, "", "", "");
-      renderer.displayBuffer(HalDisplay::HALF_REFRESH);
-    }
+    if (!renderImage()) showFailure(StrId::STR_FILE_OPEN_FAILED);
     return;
   }
 
@@ -232,18 +265,17 @@ void BmpViewerActivity::onEnter() {
       const auto labels = mappedInput.mapLabels(tr(STR_BACK), canSetSleepCover() ? tr(STR_SET_SLEEP_COVER) : "",
                                                 (hasPrevious ? "<" : ""), (hasNext ? ">" : ""));
 
-      GUI.fillPopupProgress(renderer, popupRect, 50);
+      if (withProgress) GUI.fillPopupProgress(renderer, popupRect, 50);
 
       renderer.clearScreen();
       if (!renderer.drawBitmap(bitmap, x, y, pageWidth, pageHeight, 0, 0)) {
-        renderer.clearScreen();
-        renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, tr(STR_FILE_OPEN_FAILED));
-        renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+        showFailure(StrId::STR_FILE_OPEN_FAILED);
         return;
       }
 
       // Draw UI hints on the base layer
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+      if (barsShown) drawBars();
       if (bitmap.hasGreyscale()) {
         const bool absolute = renderer.grayscaleCapabilities(HalDisplay::GrayscaleMode::Absolute).supported();
         if (absolute && !renderer.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute)) return;
@@ -262,6 +294,7 @@ void BmpViewerActivity::onEnter() {
             break;
           }
           GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+          if (barsShown) drawBars();
           if (mode == GfxRenderer::GRAYSCALE_LSB) {
             renderer.copyGrayscaleLsbBuffers();
           } else {
@@ -280,6 +313,7 @@ void BmpViewerActivity::onEnter() {
           planesReady = false;
         }
         GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+        if (barsShown) drawBars();
         renderer.cleanupGrayscaleWithFrameBuffer();
         if (!planesReady) renderer.displayBuffer(HalDisplay::HALF_REFRESH);
       } else {
@@ -288,21 +322,13 @@ void BmpViewerActivity::onEnter() {
 
     } else {
       // Handle file parsing error
-      renderer.clearScreen();
-      renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, tr(STR_INVALID_BMP_FILE));
-      const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-      renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+      showFailure(StrId::STR_INVALID_BMP_FILE);
     }
 
     file.close();
   } else {
     // Handle file open error
-    renderer.clearScreen();
-    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2, tr(STR_FILE_OPEN_FAILED));
-    const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");
-    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-    renderer.displayBuffer(HalDisplay::HALF_REFRESH);
+    showFailure(StrId::STR_FILE_OPEN_FAILED);
   }
 }
 
@@ -437,34 +463,125 @@ void BmpViewerActivity::doSetSleepCover() {
     sleepImageChanged(destination);
     if (!transparentMode) SETTINGS.sleepScreen = CrossPointSettings::SLEEP_SCREEN_MODE::CUSTOM;
     SETTINGS.saveToFile();
-    GUI.drawPopup(renderer, tr(STR_DONE));
+    GUI.drawPopup(renderer, tr(STR_DONE), PopupIcon::Done);
   } else {
     GUI.drawPopup(renderer, tr(STR_FAILED_LOWER));
   }
 
   delay(1000);
-  onEnter();
+  showImage(/*withProgress=*/!usesBars());
+}
+
+bool BmpViewerActivity::allowsControlCenter() const { return !usesBars(); }
+
+bool BmpViewerActivity::usesBars() const {
+  return mappedInput.hasTouch() && UITheme::getInstance().getMetrics().messagePages;
+}
+
+// Part of every pass of the picture: the panels can't add two strips to a gray
+// picture afterwards without losing its tones.
+void BmpViewerActivity::drawBars() const {
+  namespace fui = freeink::ui;
+  fui::GfxRendererTarget target = makeUiTarget(renderer);
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+  const fui::Paint paper = fui::Paint::solid(fui::Color::White);
+  const int width = renderer.getScreenWidth();
+  const int bottomY = renderer.getScreenHeight() - BAR_HEIGHT;
+  if (renderer.getRenderMode() != GfxRenderer::BW && !renderer.grayPlanesAreAbsolute()) {
+    // These planes only add gray to the base, which already has the bars.
+    renderer.fillRect(0, 0, width, BAR_HEIGHT, true);
+    renderer.fillRect(0, bottomY, width, BAR_HEIGHT, true);
+    return;
+  }
+  const auto drawIcon = [&](const freeink::Icon& icon, const int x, const int y,
+                            const fui::Rotation rotation = fui::Rotation::None) {
+    target.bitmap(fui::makeRect(x + (BAR_BUTTON - icon.w) / 2, y + (BAR_HEIGHT - icon.h) / 2, icon.w, icon.h),
+                  fui::bitmapFromIcon(icon), fui::BitmapMode::Center, ink, rotation);
+  };
+
+  target.fill(fui::makeRect(0, 0, width, BAR_HEIGHT), paper);
+  target.fill(fui::makeRect(0, BAR_HEIGHT - 2, width, 2), ink);
+  drawIcon(icon_header_back_32, 0, 0);
+  const bool canSet = canSetSleepCover();
+  if (canSet) drawIcon(icon_moon_32, width - BAR_BUTTON, 0);
+  fui::TextStyle name;
+  name.font = fui::GfxRendererTarget::FONT_BODY;
+  name.bold = true;
+  target.text(fui::makeRect(BAR_BUTTON, 0, width - BAR_BUTTON * (canSet ? 2 : 1) - 12, BAR_HEIGHT),
+              filePath.substr(filePath.find_last_of('/') + 1).c_str(), name);
+
+  target.fill(fui::makeRect(0, bottomY, width, BAR_HEIGHT), paper);
+  target.fill(fui::makeRect(0, bottomY, width, 2), ink);
+  const int count = static_cast<int>(siblingImages.size());
+  if (currentImageIndex >= 0) {
+    if (currentImageIndex > 0) drawIcon(icon_chevron_right_32, 0, bottomY, fui::Rotation::R180);
+    if (currentImageIndex + 1 < count) drawIcon(icon_chevron_right_32, width - BAR_BUTTON, bottomY);
+    char position[24];
+    snprintf(position, sizeof(position), "%d/%d", currentImageIndex + 1, count);
+    fui::TextStyle style;
+    style.font = FONT_LIST_LABEL;
+    style.align = fui::TextAlign::Center;
+    target.text(fui::makeRect(0, bottomY, width, BAR_HEIGHT), position, style);
+  }
+}
+
+bool BmpViewerActivity::handleBarTap(const int x, const int y) {
+  const int width = renderer.getScreenWidth();
+  const bool left = x < BAR_BUTTON;
+  const bool right = x >= width - BAR_BUTTON;
+  if (y < BAR_HEIGHT) {
+    if (left) {
+      activityManager.goToFileBrowser(filePath);
+    } else if (right) {
+      confirmSleepCover();
+    }
+    return true;
+  }
+  if (y >= renderer.getScreenHeight() - BAR_HEIGHT) {
+    if (left) openSibling(-1);
+    if (right) openSibling(1);
+    return true;
+  }
+  return false;
+}
+
+bool BmpViewerActivity::openSibling(const int delta) {
+  if (currentImageIndex < 0) return false;
+  const int nextIndex = currentImageIndex + delta;
+  if (siblingImages.size() <= 1 || nextIndex < 0 || nextIndex >= static_cast<int>(siblingImages.size())) {
+    return false;
+  }
+  currentImageIndex = nextIndex;
+  std::string dirPath = FsHelpers::extractFolderPath(filePath);
+  if (dirPath.back() != '/') dirPath += "/";
+  filePath = dirPath + siblingImages[currentImageIndex];
+  showImage(/*withProgress=*/true);
+  return true;
+}
+
+void BmpViewerActivity::confirmSleepCover() {
+  if (failed || !canSetSleepCover()) return;
+
+  const std::string name = filePath.substr(filePath.find_last_of('/') + 1);
+  const char* const accept = ConfirmationActivity::sheetLabel(tr(STR_SET_SLEEP_COVER));
+  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_SET_SLEEP_COVER_CONFIRM),
+                                                              name, tr(STR_CANCEL), accept, &icon_system_moon_28);
+  if (!confirmation) {
+    LOG_ERR("BMP", "OOM: sleep cover confirmation (%zu bytes)", sizeof(ConfirmationActivity));
+    return;
+  }
+  startActivityForResult(std::move(confirmation), [this](const ActivityResult& result) {
+    if (result.isCancelled) {
+      showImage(/*withProgress=*/!usesBars());
+      return;
+    }
+    doSetSleepCover();
+  });
 }
 
 void BmpViewerActivity::loop() {
   // Keep CPU awake/polling so 1st click works
   Activity::loop();
-
-  auto openSibling = [this](const int delta) {
-    if (currentImageIndex < 0) {
-      return false;
-    }
-    const int nextIndex = currentImageIndex + delta;
-    if (siblingImages.size() <= 1 || nextIndex < 0 || nextIndex >= static_cast<int>(siblingImages.size())) {
-      return false;
-    }
-    currentImageIndex = nextIndex;
-    std::string dirPath = FsHelpers::extractFolderPath(filePath);
-    if (dirPath.back() != '/') dirPath += "/";
-    filePath = dirPath + siblingImages[currentImageIndex];
-    onEnter();
-    return true;
-  };
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     activityManager.goToFileBrowser(filePath);
@@ -481,25 +598,23 @@ void BmpViewerActivity::loop() {
     return;
   }
 
+  int tapX = 0;
+  int tapY = 0;
+  if (usesBars() && mappedInput.wasScreenTapped(tapX, tapY)) {
+    if (failed) {
+      if (messagePageActionAt(renderer, tapX, tapY)) activityManager.goToFileBrowser(filePath);
+    } else if (!barsShown || !handleBarTap(tapX, tapY)) {
+      barsShown = !barsShown;
+      showImage(/*withProgress=*/false);
+    }
+    return;
+  }
+
   // Touch boards draw no button hints; long-press stands in for Confirm, as for file browser actions.
   int touchX = 0;
   int touchY = 0;
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenLongPress(touchX, touchY)) {
-    if (!canSetSleepCover()) return;
-
-    auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_SET_SLEEP_COVER_CONFIRM),
-                                                                filePath.substr(filePath.find_last_of('/') + 1));
-    if (!confirmation) {
-      LOG_ERR("BMP", "OOM: sleep cover confirmation (%zu bytes)", sizeof(ConfirmationActivity));
-      return;
-    }
-    startActivityForResult(std::move(confirmation), [this](const ActivityResult& result) {
-      if (result.isCancelled) {
-        onEnter();
-        return;
-      }
-      doSetSleepCover();
-    });
+    confirmSleepCover();
     return;
   }
 

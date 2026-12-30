@@ -13,11 +13,14 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "components/SheetStyle.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
+#include "components/UiAppHelpers.h"
 #include "components/icons/customListIcons.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/readerToolbarIcons.h"
+#include "components/icons/systemIcons.h"
 #include "util/SlideSwitch.h"
 
 namespace fui = freeink::ui;
@@ -46,6 +49,25 @@ constexpr int BRIGHTNESS_STEP = 1;
 // button next to the slider is for, so a 0% "on" level would only be a second,
 // worse way to reach the same place.
 constexpr uint8_t MIN_BRIGHTNESS = 1;
+
+// Sheet layout, from the bottom of the status bar.
+constexpr int SHEET_SIDE = 20;
+constexpr int SHEET_ROW_TOP = 6;
+constexpr int SHEET_ROW_PITCH = 102;  // caption, slider and the air below them
+constexpr int SHEET_CAPTION_HEIGHT = 30;
+constexpr int SHEET_SLIDER_OFFSET = 40;  // from the caption's top
+constexpr int SHEET_STEP_GAP = 10;
+constexpr int SHEET_TILE = 52;
+constexpr int SHEET_TILES_AIR = 4;
+constexpr int SHEET_LABEL_GAP = 6;
+constexpr int SHEET_LABEL_HEIGHT = 22;
+constexpr int SHEET_VALUE_HEIGHT = 19;
+constexpr int SHEET_HANDLE_WIDTH = 72;
+constexpr int SHEET_HANDLE_HEIGHT = 5;
+constexpr int SHEET_HANDLE_MARGIN = 18;
+constexpr int SHEET_RULE = 2;
+
+bool usesSheet() { return UITheme::getInstance().getMetrics().controlSheet; }
 
 uint8_t percentFromPermille(const int16_t permille) {
   int value = (static_cast<int>(permille) * 100 + 500) / 1000;
@@ -111,7 +133,7 @@ void FrontlightPanelActivity::onExit() {
 void FrontlightPanelActivity::onBrightnessEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  self->brightness = std::max(MIN_BRIGHTNESS, percentFromPermille(event.dragPermille));
+  self->brightness = self->percentAt(event.dragPermille, MIN_BRIGHTNESS);
   Frontlight.setBrightness(self->brightness);
   if (!self->lightOn && !slideSwitchOwnsLight()) {
     self->lightOn = true;
@@ -123,7 +145,7 @@ void FrontlightPanelActivity::onBrightnessEvent(const fui::ActionEvent& event, v
 void FrontlightPanelActivity::onWarmthEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<FrontlightPanelActivity*>(user);
   if (event.dragPermille < 0) return;
-  self->warmth = percentFromPermille(event.dragPermille);
+  self->warmth = self->percentAt(event.dragPermille, 0);
   Frontlight.setWarmth(self->warmth);
 }
 
@@ -283,7 +305,22 @@ void FrontlightPanelActivity::loop() {
                                        [this] { adjustBrightness(BRIGHTNESS_STEP); });
 }
 
+uint8_t FrontlightPanelActivity::percentAt(const int16_t permille, const uint8_t minimum) const {
+  if (!usesSheet()) return std::max(minimum, percentFromPermille(permille));
+  return static_cast<uint8_t>(minimum + sliderStepAt(permille, sliderTrackWidth, SHEET_SLIDER_THUMB, 101 - minimum));
+}
+
+bool FrontlightPanelActivity::tileOwnedBySwitch(const int id) const {
+  return (id == 0 && slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)) ||
+         (id == 3 && slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS));
+}
+
 int FrontlightPanelActivity::computePanelBottom() const {
+  if (usesSheet()) {
+    int y = sheetTilesTop();
+    if (mappedInput.hasTouch()) y += SHEET_TILE + SHEET_LABEL_GAP + SHEET_LABEL_HEIGHT + SHEET_VALUE_HEIGHT;
+    return y + 2 * SHEET_HANDLE_MARGIN + SHEET_HANDLE_HEIGHT + SHEET_RULE;
+  }
   const auto tokens = uiThemeTokens(uiTarget);
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int16_t lineHeight = uiTarget.lineHeight(tokens.smallText.font);
@@ -347,7 +384,176 @@ void FrontlightPanelActivity::addSliderRow(UiScreen& screen, const char* label, 
   screen.spacer(screen.theme().spaceMd);
 }
 
+int FrontlightPanelActivity::sheetTop() const {
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  return metrics.topPadding + metrics.batteryBarHeight + BoardConfig::ACTIVE.headerOffsetY;
+}
+
+int FrontlightPanelActivity::sheetTilesTop() const {
+  const int rows = !Frontlight.present() ? 0 : Frontlight.hasColorTemperature() ? 2 : 1;
+  return sheetTop() + SHEET_ROW_TOP + rows * SHEET_ROW_PITCH + SHEET_TILES_AIR;
+}
+
+void FrontlightPanelActivity::addSheetSlider(UiScreen& screen, const int top, const char* label, const uint8_t value,
+                                             const uint8_t minimum, const fui::ActionId sliderAction,
+                                             const fui::ActionId stepAction) {
+  auto& target = screen.target();
+  const Rect content = UITheme::getContentArea(renderer);
+  const int left = content.x + SHEET_SIDE;
+  const int width = content.width - 2 * SHEET_SIDE;
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+
+  fui::TextStyle style;
+  style.font = fui::GfxRendererTarget::FONT_BODY;
+  style.bold = true;
+  const int labelWidth = target.measureText(style.font, label, style).width;
+  target.text(fui::makeRect(left, top, labelWidth + 1, SHEET_CAPTION_HEIGHT), label, style);
+  constexpr int GAP = 10;
+  constexpr int DOT = 4;
+  int x = left + labelWidth + GAP;
+  target.fill(fui::makeRect(x, top + (SHEET_CAPTION_HEIGHT - DOT) / 2, DOT, DOT), ink, DOT / 2);
+  x += DOT + GAP;
+  char percent[8];
+  snprintf(percent, sizeof(percent), "%u%%", static_cast<unsigned>(value));
+  fui::TextStyle numbers;
+  numbers.font = fui::GfxRendererTarget::FONT_LABEL;
+  target.text(fui::makeRect(x, top, 80, SHEET_CAPTION_HEIGHT), percent, numbers);
+
+  const int y = top + SHEET_SLIDER_OFFSET;
+  const fui::Rect minus = fui::makeRect(left, y, SHEET_SLIDER_HEIGHT, SHEET_SLIDER_HEIGHT);
+  const fui::Rect plus = fui::makeRect(left + width - SHEET_SLIDER_HEIGHT, y, SHEET_SLIDER_HEIGHT, SHEET_SLIDER_HEIGHT);
+  constexpr int SIGN = 20;
+  constexpr int SIGN_WEIGHT = 3;
+  for (const fui::Rect& button : {minus, plus}) {
+    target.stroke(button, ink, 2, SHEET_BUTTON_RADIUS);
+    target.fill(fui::makeRect(button.x + (button.width - SIGN) / 2, button.y + (button.height - SIGN_WEIGHT) / 2, SIGN,
+                              SIGN_WEIGHT),
+                ink);
+  }
+  target.fill(
+      fui::makeRect(plus.x + (plus.width - SIGN_WEIGHT) / 2, plus.y + (plus.height - SIGN) / 2, SIGN_WEIGHT, SIGN),
+      ink);
+  screen.frame().hit(minus, stepAction, -BRIGHTNESS_STEP, fui::InputTouch);
+  screen.frame().hit(plus, stepAction, BRIGHTNESS_STEP, fui::InputTouch);
+
+  const int trackX = minus.right() + SHEET_STEP_GAP;
+  const fui::Rect track = fui::makeRect(trackX, y, plus.x - SHEET_STEP_GAP - trackX, SHEET_SLIDER_HEIGHT);
+  sliderTrackWidth = track.width;
+  drawSheetSlider(target, track, value - minimum, 101 - minimum);
+  screen.frame().hit(track, sliderAction, 0, fui::InputTouch | fui::InputDrag);
+}
+
+void FrontlightPanelActivity::addSheetTiles(UiScreen& screen, const int top) {
+  struct Tile {
+    int id;  // of runTile()
+    const freeink::Icon* icon;
+    const char* label;
+    bool on;
+    bool hasState;
+  };
+  const bool touchOn = SETTINGS.touchReaderControls != CrossPointSettings::TOUCH_READER_OFF;
+  const bool bleOn = SETTINGS.ble.enabled != 0;
+  const Tile tiles[] = {
+      {0, &icon_system_moon_28, tr(STR_NIGHT_MODE), SETTINGS.screenInverted != 0, true},
+      {1, &icon_system_refresh_28, tr(STR_FORCE_REFRESH), false, false},
+      {3, &icon_system_pointer_28, tr(STR_PANEL_TOUCH), touchOn, true},
+      {4, bleOn ? &icon_system_bluetooth_28 : &icon_system_bluetooth_off_28, tr(STR_PANEL_BLUETOOTH), bleOn, true},
+  };
+  const int count = bleturner::status().compiledIn ? 4 : 3;
+
+  auto& target = screen.target();
+  const Rect content = UITheme::getContentArea(renderer);
+  const int left = content.x + SHEET_SIDE;
+  const int width = content.width - 2 * SHEET_SIDE;
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+  const fui::Paint paper = fui::Paint::solid(fui::Color::White);
+  fui::TextStyle labelStyle;
+  labelStyle.font = FONT_LIST_LABEL;
+  labelStyle.align = fui::TextAlign::Center;
+  fui::TextStyle valueStyle;
+  valueStyle.align = fui::TextAlign::Center;
+
+  // One name too long for its tile makes all of them small.
+  for (int i = 0; i < count; ++i) {
+    if (tiles[i].hasState && target.measureText(labelStyle.font, tiles[i].label, labelStyle).width > width / count) {
+      labelStyle.font = FONT_LIST_DETAIL;
+      break;
+    }
+  }
+
+  for (int i = 0; i < count; ++i) {
+    const Tile& tile = tiles[i];
+    const int slotX = left + width * i / count;
+    const int slotWidth = left + width * (i + 1) / count - slotX;
+    const fui::Rect button = fui::makeRect(slotX + (slotWidth - SHEET_TILE) / 2, top, SHEET_TILE, SHEET_TILE);
+    if (tile.on) {
+      target.fill(button, ink, SHEET_BUTTON_RADIUS);
+    } else {
+      target.stroke(button, ink, 2, SHEET_BUTTON_RADIUS);
+    }
+    target.bitmap(fui::makeRect(button.x + (SHEET_TILE - tile.icon->w) / 2, button.y + (SHEET_TILE - tile.icon->h) / 2,
+                                tile.icon->w, tile.icon->h),
+                  fui::bitmapFromIcon(*tile.icon), fui::BitmapMode::Center, tile.on ? paper : ink);
+    const int labelTop = button.bottom() + SHEET_LABEL_GAP;
+    // Without a state below it, the name may take both lines.
+    labelStyle.maxLines = tile.hasState ? 1 : 2;
+    const int labelHeight = tile.hasState ? SHEET_LABEL_HEIGHT : SHEET_LABEL_HEIGHT + SHEET_VALUE_HEIGHT;
+    target.text(fui::makeRect(slotX, labelTop, slotWidth, labelHeight), tile.label, labelStyle);
+    if (tile.hasState) {
+      const char* const value = tile.on ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
+      valueStyle.font = monoFontFor(value);
+      target.text(fui::makeRect(slotX, labelTop + SHEET_LABEL_HEIGHT, slotWidth, SHEET_VALUE_HEIGHT), value,
+                  valueStyle);
+    }
+    // A tile whose function the slide switch owns shows its state but takes no tap.
+    if (!tileOwnedBySwitch(tile.id)) {
+      screen.frame().hit(fui::makeRect(slotX, top, slotWidth, labelTop + SHEET_LABEL_HEIGHT + SHEET_VALUE_HEIGHT - top),
+                         ACTION_TILE, static_cast<int16_t>(tile.id), fui::InputTouch);
+    }
+  }
+}
+
+void FrontlightPanelActivity::buildSheet(UiScreen& screen) {
+  auto& target = screen.target();
+  const auto& metrics = UITheme::getInstance().getMetrics();
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+  const fui::Paint paper = fui::Paint::solid(fui::Color::White);
+  const int screenWidth = renderer.getScreenWidth();
+  target.fill(fui::makeRect(0, 0, screenWidth, panelBottom), paper);
+  UITheme::getInstance().getTheme().BaseTheme::drawHeader(
+      renderer, Rect{0, metrics.topPadding, screenWidth, metrics.homeTopPadding - metrics.topPadding}, nullptr);
+
+  if (Frontlight.present()) {
+    int top = sheetTop() + SHEET_ROW_TOP;
+    addSheetSlider(screen, top, tr(STR_BRIGHTNESS), brightness, MIN_BRIGHTNESS, ACTION_BRIGHTNESS,
+                   ACTION_BRIGHTNESS_STEP);
+    if (!slideSwitchOwnsLight()) {
+      const Rect content = UITheme::getContentArea(renderer);
+      const int right = content.x + content.width - SHEET_SIDE;
+      drawSheetSwitch(target, right, top + SHEET_CAPTION_HEIGHT / 2, lightOn, ink, paper);
+      constexpr int HIT_WIDTH = 72;
+      screen.frame().hit(fui::makeRect(right - HIT_WIDTH, sheetTop(), HIT_WIDTH, SHEET_ROW_TOP + SHEET_CAPTION_HEIGHT),
+                         ACTION_TOGGLE, 0, fui::InputTouch);
+    }
+    if (Frontlight.hasColorTemperature()) {
+      top += SHEET_ROW_PITCH;
+      addSheetSlider(screen, top, tr(STR_WARMTH), warmth, 0, ACTION_WARMTH, ACTION_WARMTH_STEP);
+    }
+  }
+  if (mappedInput.hasTouch()) addSheetTiles(screen, sheetTilesTop());
+
+  target.fill(fui::makeRect((screenWidth - SHEET_HANDLE_WIDTH) / 2,
+                            panelBottom - SHEET_RULE - SHEET_HANDLE_MARGIN - SHEET_HANDLE_HEIGHT, SHEET_HANDLE_WIDTH,
+                            SHEET_HANDLE_HEIGHT),
+              ink, 2);
+  target.fill(fui::makeRect(0, panelBottom - SHEET_RULE, screenWidth, SHEET_RULE), ink);
+}
+
 void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
+  if (usesSheet()) {
+    buildSheet(screen);
+    return;
+  }
   const auto& theme = screen.theme();
 
   // Sheet chrome first: the card body, the 2px rule along its bottom edge, and
@@ -428,9 +634,7 @@ void FrontlightPanelActivity::buildPanelScreen(UiScreen& screen) {
                              ink);
       }
       // A tile whose function the slide switch owns shows its state but takes no tap.
-      const bool switchOwned = (id == 0 && slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE)) ||
-                               (id == 3 && slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_TOUCH_CONTROLS));
-      if (!switchOwned) screen.frame().hit(slot, ACTION_TILE, static_cast<int16_t>(id), fui::InputTouch);
+      if (!tileOwnedBySwitch(id)) screen.frame().hit(slot, ACTION_TILE, static_cast<int16_t>(id), fui::InputTouch);
     }
   }
 }

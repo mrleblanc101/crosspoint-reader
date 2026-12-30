@@ -32,6 +32,8 @@ class CalibreConnectActivity final : public Activity {
   bool exitRequested = false;
 
   void renderServerRunning() const;
+  // As the rest of render(), on themes with full-screen messages.
+  void renderPage(bool statusOnly);
 
   void onWifiSelectionComplete(bool connected);
   void startWebServer();

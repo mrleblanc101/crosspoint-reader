@@ -24,6 +24,7 @@
 #include "components/PageFooter.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/readerSheetIcons.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookmarkUtil.h"
@@ -452,8 +453,12 @@ void FileBrowserActivity::deleteSelected() {
     requestUpdate(true);
   };
 
-  auto confirmation = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_ITEM_CONFIRM),
-                                                              utf8ComposeNfc(entry));
+  app.clearTapFlash();
+  paintUnderSheet();
+  const char* const accept = ConfirmationActivity::sheetLabel(tr(STR_DELETE));
+  auto confirmation =
+      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_ITEM_CONFIRM), utf8ComposeNfc(entry),
+                                              tr(STR_CANCEL), accept, &icon_sheet_delete_28);
   if (!confirmation) {
     LOG_ERR("FileBrowser", "OOM: delete confirmation");
     return;

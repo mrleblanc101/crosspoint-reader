@@ -6,9 +6,9 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "ReaderSlider.h"
 #include "components/PageFooter.h"
 #include "components/SheetStyle.h"
+#include "components/SliderMath.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/navIcons.h"
@@ -20,16 +20,15 @@ namespace {
 constexpr fui::ActionId action(const ReaderToolbarUi::Event event) { return static_cast<fui::ActionId>(event); }
 
 constexpr int SIDE = 20;
-constexpr uint8_t RADIUS = 10;
+constexpr uint8_t RADIUS = SHEET_BUTTON_RADIUS;
 constexpr int FOCUS_OUTSET = 4;
 
 // Menu, from the top of the sheet.
 constexpr int MENU_HEIGHT = 252;
 constexpr int INFO_HEIGHT = 30;
 constexpr int SLIDER_TOP = 84;
-constexpr int SLIDER_HEIGHT = 48;
+constexpr int SLIDER_HEIGHT = SHEET_SLIDER_HEIGHT;
 constexpr int STEP_GAP = 10;
-constexpr int THUMB_WIDTH = 48;
 constexpr int TOOLS_TOP = 152;
 constexpr int TOOL_BUTTON = 52;
 constexpr int TOOL_LABEL_GAP = 6;
@@ -67,27 +66,10 @@ void drawFocusRing(fui::DrawTarget& target, const fui::Rect rect) {
                               rect.height + 2 * FOCUS_OUTSET),
                 INK, 2, RADIUS + FOCUS_OUTSET);
 }
-
-// Same switch as the theme's lists.
-void drawSwitch(fui::DrawTarget& target, const int right, const int centerY, const bool on, const fui::Paint ink,
-                const fui::Paint paper) {
-  constexpr int WIDTH = 48;
-  constexpr int HEIGHT = 26;
-  constexpr int KNOB = 18;
-  constexpr int INSET = 4;
-  const fui::Rect rect = fui::makeRect(right - WIDTH, centerY - HEIGHT / 2, WIDTH, HEIGHT);
-  if (on) {
-    target.fill(rect, ink, HEIGHT / 2);
-  } else {
-    target.stroke(rect, ink, 2, HEIGHT / 2);
-  }
-  target.fill(fui::makeRect(on ? rect.right() - INSET - KNOB : rect.x + INSET, rect.y + INSET, KNOB, KNOB),
-              on ? paper : ink, KNOB / 2);
-}
 }  // namespace
 
 int NeoReaderUi::sliderPage(const int permille) const {
-  return readerSliderPage(permille, trackWidth, THUMB_WIDTH, sheet.pageCount);
+  return sliderStepAt(permille, trackWidth, SHEET_SLIDER_THUMB, sheet.pageCount);
 }
 
 bool NeoReaderUi::stepPage(const int direction) {
@@ -180,15 +162,10 @@ void NeoReaderUi::buildSlider(UiScreen& screen, const fui::Rect rect) {
   screen.frame().hit(prev, action(Event::PrevChapter), 0, fui::InputTouch);
   screen.frame().hit(next, action(Event::NextChapter), 0, fui::InputTouch);
 
-  constexpr uint8_t TRACK_RADIUS = 12;
-  const fui::Rect track = fui::makeRect(prev.right() + STEP_GAP, rect.y,
-                                        next.x - prev.right() - 2 * STEP_GAP, SLIDER_HEIGHT);
+  const fui::Rect track =
+      fui::makeRect(prev.right() + STEP_GAP, rect.y, next.x - prev.right() - 2 * STEP_GAP, SLIDER_HEIGHT);
   trackWidth = track.width;
-  const int thumbX = track.x + readerSliderThumb(sheet.page, track.width, THUMB_WIDTH, sheet.pageCount);
-  const fui::Rect thumb = fui::makeRect(thumbX, track.y, THUMB_WIDTH, SLIDER_HEIGHT);
-  target.fill(fui::makeRect(track.x, track.y, thumb.right() - track.x, SLIDER_HEIGHT), INK, TRACK_RADIUS);
-  target.stroke(track, INK, 2, TRACK_RADIUS);
-  target.fill(thumb.inset(fui::Insets{2, 2, 2, 2}), PAPER, RADIUS);
+  drawSheetSlider(target, track, sheet.page, sheet.pageCount);
   screen.frame().hit(track, action(Event::Scrub), 0, fui::InputTouch | fui::InputDrag);
 }
 
@@ -220,8 +197,10 @@ void NeoReaderUi::buildTools(UiScreen& screen, const fui::Rect rect) {
     const freeink::Icon& icon;
   };
   static constexpr Tool TOOLS[TOOL_COUNT] = {
-      {StrId::STR_TOOL_CONTENTS, icon_sheet_contents_28},  {StrId::STR_GROUP_APPEARANCE, icon_sheet_text_28},
-      {StrId::STR_TOOL_ORIENTATION, icon_sheet_orientation_28}, {StrId::STR_TOOL_SYNC, icon_sheet_sync_28},
+      {StrId::STR_TOOL_CONTENTS, icon_sheet_contents_28},
+      {StrId::STR_GROUP_APPEARANCE, icon_sheet_text_28},
+      {StrId::STR_TOOL_ORIENTATION, icon_sheet_orientation_28},
+      {StrId::STR_TOOL_SYNC, icon_sheet_sync_28},
       {StrId::STR_TOOL_MORE, icon_sheet_more_28},
   };
   auto& target = screen.target();
@@ -230,8 +209,7 @@ void NeoReaderUi::buildTools(UiScreen& screen, const fui::Rect rect) {
   const int slotWidth = (rect.width - TOOL_BUTTON) / (TOOL_COUNT - 1);
   for (int i = 0; i < TOOL_COUNT; ++i) {
     const fui::Rect button = fui::makeRect(rect.x + i * slotWidth, rect.y, TOOL_BUTTON, TOOL_BUTTON);
-    const fui::Rect slot =
-        fui::makeRect(button.x + (TOOL_BUTTON - slotWidth) / 2, rect.y, slotWidth, rect.height);
+    const fui::Rect slot = fui::makeRect(button.x + (TOOL_BUTTON - slotWidth) / 2, rect.y, slotWidth, rect.height);
     const bool focused = i == sheet.focusedTool;
     if (focused) {
       target.fill(button, INK, RADIUS);
@@ -245,9 +223,9 @@ void NeoReaderUi::buildTools(UiScreen& screen, const fui::Rect rect) {
     const char* label = I18N.get(TOOLS[i].label);
     const auto style = textStyle(FONT_LIST_DETAIL, fui::TextAlign::Center);
     const int width = std::min<int>(target.measureText(style.font, label, style).width, slotWidth + OVERHANG);
-    target.text(fui::makeRect(button.x + (TOOL_BUTTON - width) / 2, button.bottom() + TOOL_LABEL_GAP, width,
-                              TOOL_LABEL_HEIGHT),
-                label, style);
+    target.text(
+        fui::makeRect(button.x + (TOOL_BUTTON - width) / 2, button.bottom() + TOOL_LABEL_GAP, width, TOOL_LABEL_HEIGHT),
+        label, style);
     screen.frame().hit(slot, action(Event::Tool), static_cast<int16_t>(i), fui::InputTouch);
   }
 }
@@ -360,7 +338,7 @@ void NeoReaderUi::drawRow(UiScreen& screen, const fui::Rect rect, const Row& row
   }
   constexpr int GAP = 10;
   if (row.toggle) {
-    drawSwitch(target, right, rect.y + rect.height / 2, row.checked, ink, focused ? INK : PAPER);
+    drawSheetSwitch(target, right, rect.y + rect.height / 2, row.checked, ink, focused ? INK : PAPER);
     right -= 48 + GAP;
   } else {
     const freeink::Icon* mark = row.current ? &icon_sheet_check_26 : row.opens ? &icon_chevron_right_24 : nullptr;
@@ -370,8 +348,8 @@ void NeoReaderUi::drawRow(UiScreen& screen, const fui::Rect rect, const Row& row
     }
     if (!row.value.empty()) {
       const auto style = fui::textStyleWithForeground(textStyle(FONT_LIST_DETAIL, fui::TextAlign::Right), ink);
-      const int width = std::min<int>(target.measureText(style.font, row.value.c_str(), style).width,
-                                      (right - left) * 55 / 100);
+      const int width =
+          std::min<int>(target.measureText(style.font, row.value.c_str(), style).width, (right - left) * 55 / 100);
       target.text(fui::makeRect(right - width, rect.y, width, rect.height), row.value.c_str(), style);
       right -= width + GAP;
     }

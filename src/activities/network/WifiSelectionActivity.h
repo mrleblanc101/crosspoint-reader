@@ -121,6 +121,9 @@ class WifiSelectionActivity final : public Activity, private UiAppHost {
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onScanEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildListScreen(UiScreen& screen);
+  void buildDescribedList(UiScreen& screen);
+  MessageButton tappedMessageButton() const;
+  bool tappedMessageAction() const;
   void showSavePrompt();
   void showForgetPrompt();
 
