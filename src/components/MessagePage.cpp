@@ -162,9 +162,9 @@ bool drawMessagePage(const GfxRenderer& renderer, const MessagePage& page) {
       const bool small =
           buttonNeedsSmallText(target, action, label.c_str()) || buttonNeedsSmallText(target, rect, other.c_str());
       drawButton(target, rect, other.c_str(), false, false, small);
-      drawButton(target, action, label.c_str(), true, false, small);
+      drawButton(target, action, label.c_str(), true, true, small);
     } else {
-      drawButton(target, action, label.c_str(), true, false);
+      drawButton(target, action, label.c_str(), true, true);
     }
   }
   message_page::drawContent(target, fui::makeRect(safe.x, top, safe.width, bottom - top), page);

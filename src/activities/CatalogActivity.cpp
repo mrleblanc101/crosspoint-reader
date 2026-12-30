@@ -12,6 +12,7 @@
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/CatalogScreens.h"
+#include "components/MessagePage.h"
 #include "components/icons/search32.h"
 
 void CatalogActivity::onEnter() {
@@ -107,11 +108,13 @@ void CatalogActivity::onCancelEvent(const freeink::ui::ActionEvent&, void* user)
 bool CatalogActivity::handleCustomInput() {
   if (state == State::WIFI_SELECTION || state == State::SEARCH_INPUT || state == State::DOWNLOADING) return true;
   if (state == State::ERROR) {
-    // Back first: a header back tap is also a screen tap, which means Retry here.
+    // Back first: a header back tap is also a screen tap, which means Retry on themes without a button for it.
     int x = 0, y = 0;
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       onBackButton();
-    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) || mappedInput.wasScreenTapped(x, y)) {
+    } else if (mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+               (mappedInput.wasScreenTapped(x, y) &&
+                (!UITheme::getInstance().getMetrics().messagePages || messagePageActionAt(renderer, x, y)))) {
       if (wifiConnected())
         retryBrowse();
       else
@@ -254,6 +257,10 @@ bool CatalogActivity::buildStatusScreen(UiScreen& screen, const bool boldError, 
                             ACTION_CANCEL);
       break;
     case State::ERROR:
+      if (drawMessagePage(renderer,
+                          {.icon = MessageIcon::Error, .heading = errorMessage.c_str(), .action = tr(STR_RETRY)})) {
+        break;
+      }
 #if FREEINK_CAP_TOUCH
       if (mappedInput.hasTouch()) {
         catalogCenteredBlock(screen, {{tr(STR_ERROR_MSG), boldError}, {errorMessage.c_str()}, {tr(STR_TAP_TO_RETRY)}});

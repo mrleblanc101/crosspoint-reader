@@ -24,7 +24,7 @@ struct MessagePage {
   MessageIcon icon = MessageIcon::None;
   const char* heading = nullptr;
   const char* body = nullptr;
-  // Labels of the outlined buttons at the bottom of touch screens, the second
+  // Labels of the buttons at the bottom of touch screens, the first one solid ink, the second
   // one left of the first. They have no hit area of their own: the screen
   // continues on any tap, or asks messagePageButtonAt().
   const char* action = nullptr;

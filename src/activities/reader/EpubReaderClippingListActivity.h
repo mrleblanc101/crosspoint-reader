@@ -12,6 +12,7 @@ class EpubReaderClippingListActivity final : public ReaderContentsListActivity {
 
   void onEnter() override;
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !confirmPopup.blocksControlCenter(); }
 
  private:
   void rebuildRows();

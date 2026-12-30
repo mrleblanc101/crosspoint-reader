@@ -32,6 +32,7 @@ class EpubReaderBookmarksActivity final : public ReaderContentsListActivity {
                                        const std::shared_ptr<Epub>& epub, const std::string& epubPath);
   void onEnter() override;
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !confirmPopup.blocksControlCenter(); }
 
  private:
   int listCount() const override { return static_cast<int>(bookmarks.size()); }

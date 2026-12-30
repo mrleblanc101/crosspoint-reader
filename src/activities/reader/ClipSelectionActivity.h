@@ -42,6 +42,7 @@ class ClipSelectionActivity final : public Activity {
   void onEnter() override;
   void loop() override;
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !actionPopup.blocksControlCenter(); }
   bool handleHomeGesture() override;
 
  private:

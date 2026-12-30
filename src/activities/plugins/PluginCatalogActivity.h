@@ -229,6 +229,7 @@ class PluginCatalogActivity final : public CatalogActivity {
   bool handleButtons() override;
   void confirmUninstallPlugin(int pickerIndex);
   void render(RenderLock&& lock) override;
+  bool allowsControlCenter() const override { return !pluginHubPopup.blocksControlCenter(); }
   void buildScreen(UiScreen& screen) override;
   bool handleCustomInput() override;
   void onBackButton() override;
