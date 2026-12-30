@@ -294,15 +294,9 @@ class OptionPopup {
     // Chrome guard first, options after: route() scans newest-first, so the
     // option buttons win inside the dialog and the guard absorbs the rest.
     frame.hit(dialogRect, ACTION_CHROME, 0, fui::InputTouch);
-    const fui::Rect titleBand = fui::optionDialog(frame, dialogRect, props);
+    fui::optionDialog(frame, dialogRect, props);
     if (sheet) drawSheetFrame(target, dialogRect);
-    if (sheetRows) {
-      if (titleBand.height > 0) {
-        target.fill(fui::makeRect(titleBand.x, titleBand.y + SHEET_TITLE_RULE_GAP, titleBand.width, 1),
-                    theme.listSeparator);
-      }
-      drawSheetRows(frame, dialogRect, props, theme.listSeparator, visibleCount, shownSelection);
-    }
+    if (sheetRows) drawSheetRows(frame, dialogRect, props, theme.listSeparator, visibleCount, shownSelection);
     if (!sheet && BoardConfig::hasTouch() && message.empty()) {
       drawCurrentMark(target, dialogRect, props, visibleCount, shownSelection);
     }
@@ -353,8 +347,6 @@ class OptionPopup {
   static constexpr int16_t SHEET_CONTENT_TOP = 44;
   // A selected row's fill reaches this far past the text, which lines up with the title.
   static constexpr int16_t SHEET_ROW_OUTSET = 12;
-  static constexpr int16_t SHEET_TITLE_RULE_GAP = 12;
-  static constexpr int16_t SHEET_TITLE_BAND = SHEET_TITLE_RULE_GAP + 1 + 8;
 
   static void applySheetStyle(freeink::ui::OptionDialogProps& props, const freeink::ui::ThemeTokens& theme,
                               const bool rows) {
@@ -368,18 +360,18 @@ class OptionPopup {
     props.headlineText.bold = props.title == nullptr;
     props.messageText.align = fui::TextAlign::Left;
     props.buttonStyles = theme.button;
-    const bool hasTitle = props.title || props.headline;
+    if (props.title || props.headline) props.contentHeight = 8;  // air above the options
     if (rows) {
       // drawSheetRows() draws the rows, with a rule in place of a gap.
       props.buttonText.font = FONT_LIST_LABEL;
       props.buttonStyles.normal.borderWidth = 0;
       props.buttonStyles.focused = props.buttonStyles.normal;
-      props.buttonHeight = fui::clampI16(props.buttonHeight + props.gap);
+      // An even height keeps the rules' dots in the same columns: the dither
+      // shifts by a pixel on every other line.
+      props.buttonHeight = fui::clampI16((props.buttonHeight + props.gap + 1) / 2 * 2);
       props.gap = 0;
-      if (hasTitle) props.contentHeight = SHEET_TITLE_BAND;
     } else {
       props.gap = 12;
-      if (hasTitle) props.contentHeight = 8;  // air above the options
       props.buttonStyles.focused = props.buttonStyles.selected;
     }
     props.buttonStyles.active = props.buttonStyles.normal;
