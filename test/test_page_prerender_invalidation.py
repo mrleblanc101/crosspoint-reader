@@ -7,6 +7,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 source = (ROOT / "src/activities/reader/EpubReaderActivity.cpp").read_text()
 apply_settings = source.split("void EpubReaderActivity::applyReaderTextSettings() {", 1)[1].split("\n}\n", 1)[0]
+release_section = source.split("void EpubReaderActivity::releaseSectionForChild() {", 1)[1].split("\n}\n", 1)[0]
 rebuild = "    idlePrewarmOffset = 0;\n" + source.split("  if (!section) {\n    idlePrewarmOffset = 0;\n", 1)[1].split(
     "    const auto filepath", 1
 )[0]
@@ -52,6 +53,9 @@ struct Reader {
   std::unique_ptr<Section> section = std::make_unique<Section>();
   int currentSpineIndex = 3, cachedSpineIndex = 0, cachedChapterTotalPageCount = 0, nextPageNumber = 0;
   void rememberCurrentContentOffset() {}
+
+  void releaseSectionForChild() {""" + release_section + r"""
+  }
 
   void applyReaderTextSettings() {""" + apply_settings + r"""
   }

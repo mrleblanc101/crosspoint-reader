@@ -24,7 +24,17 @@ class MappedInputManager;
 // clears the screen: the page stays visible around the chrome.
 class ReaderToolbarUi : public UiAppHost {
  public:
-  enum class Event { None = 0, Dismiss = 1, Tool = 2, PrevChapter = 3, NextChapter = 4, Scrub = 5, Row = 6 };
+  enum class Event {
+    None = 0,
+    Dismiss = 1,
+    Tool = 2,
+    PrevChapter = 3,
+    NextChapter = 4,
+    Scrub = 5,
+    Row = 6,
+    Bookmark = 7,
+    Tab = 8
+  };
 
   struct Model {
     bool panel = false;  // false = toolbar, true = a Contents/Text/More panel
@@ -47,6 +57,9 @@ class ReaderToolbarUi : public UiAppHost {
     bool denseRows = false;
   };
 
+  // The event ids double as the app's action ids.
+  static constexpr int EVENT_COUNT = 8;
+
   struct Routed {
     Event event = Event::None;
     int value = 0;        // Tool: tool index; Row: row index
@@ -57,6 +70,7 @@ class ReaderToolbarUi : public UiAppHost {
   };
 
   explicit ReaderToolbarUi(GfxRenderer& renderer);
+  virtual ~ReaderToolbarUi() = default;
 
   // Screen-entry reset + action wiring. Call once when the overlay opens.
   void begin();
@@ -75,6 +89,10 @@ class ReaderToolbarUi : public UiAppHost {
   freeink::ui::ListNav& nav() { return nav_; }
   // Rows one page holds, measured after the first render.
   int visibleRows() const { return nav_.pageRows(); }
+
+ protected:
+  // Lays out the model. NeoReaderUi replaces it with the Neo sheets.
+  virtual void build(UiScreen& screen);
 
  private:
   static void screenFn(UiScreen& screen, void* user);

@@ -4,9 +4,9 @@
 #include <memory>
 #include <string>
 
-#include "activities/UiListActivity.h"
+#include "ReaderContentsListActivity.h"
 
-class EpubReaderChapterSelectionActivity final : public UiListActivity {
+class EpubReaderChapterSelectionActivity final : public ReaderContentsListActivity {
   std::shared_ptr<Epub> epub;
   int currentTocIndex = 0;
 
@@ -20,6 +20,8 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   // pays one bounded SD pass and repaints stay RAM-only.
   static constexpr int TOC_WINDOW = 24;
   std::string windowLabels[TOC_WINDOW];
+  static constexpr int TAB_ROW_HEIGHT = 46;
+  char windowValues[TOC_WINDOW][8] = {};  // where each chapter starts, "12%"
   freeink::ui::ListItem windowItems[TOC_WINDOW];
   int windowStart = -1;
   int windowCount = 0;
@@ -32,6 +34,7 @@ class EpubReaderChapterSelectionActivity final : public UiListActivity {
   // Back cancels with a result and Confirm activates on RELEASE here, and a
   // missing epub swallows everything past Back.
   bool handleButtons() override;
+  bool handleCustomInput() override { return handleTabButtons(); }
   // Header is drawn inside the safe area (not full-width like the base).
   void drawChrome() override;
 

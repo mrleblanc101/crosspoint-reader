@@ -2,13 +2,13 @@
 
 #include <array>
 
-#include "activities/UiListActivity.h"
+#include "ReaderContentsListActivity.h"
 #include "clippings/ClippingPreview.h"
 #include "components/OptionPopup.h"
 
-class EpubReaderClippingListActivity final : public UiListActivity {
+class EpubReaderClippingListActivity final : public ReaderContentsListActivity {
  public:
-  EpubReaderClippingListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  EpubReaderClippingListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string bookTitle = {});
 
   void onEnter() override;
   void render(RenderLock&&) override;
@@ -23,6 +23,7 @@ class EpubReaderClippingListActivity final : public UiListActivity {
 
   int listCount() const override;
   void buildScreen(UiScreen& screen) override;
+  void describeCard(int index, Card& card) override;
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;
   bool handleCustomInput() override;
@@ -33,6 +34,7 @@ class EpubReaderClippingListActivity final : public UiListActivity {
   std::array<std::array<char, clippingPreview::BUFFER_BYTES>, ROW_WINDOW> previews{};
   std::array<size_t, ROW_WINDOW> previewLengths{};
   std::array<freeink::ui::ListItem, ROW_WINDOW> rowItems;
+  char cardPage[16] = {};  // "12/40" of the card being drawn
   int windowStart = -1;
   int windowCount = 0;
   OptionPopup confirmPopup;

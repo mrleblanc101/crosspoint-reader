@@ -19,6 +19,7 @@
 #include "LinkNoteTitle.h"
 #include "ProgressMapper.h"
 #include "ReaderActivity.h"
+#include "ReaderTextPanel.h"
 #include "ReaderToolbarUi.h"
 #include "components/OptionPopup.h"
 
@@ -227,6 +228,8 @@ class EpubReaderActivity final : public ReaderActivity {
   // reopenMenu: return to the reader menu on exit, else repaint the page.
   void openTextSettings(bool reopenMenu);
   void openBookmarks(bool reopenMenuOnCancel);
+  // Saves the page position and frees the section for a child screen.
+  void releaseSectionForChild();
 #if FREEINK_CAP_TOUCH
   bool onTapZoneAction(tap_zones::Action action) override;
 #endif
@@ -239,6 +242,7 @@ class EpubReaderActivity final : public ReaderActivity {
   // The page on screen went out with a grayscale pass (images or AA text).
   bool pageShownWithGrays = false;
   void endOverlayGrayFrame();
+  bool createToolbarUi();
   void openOverlay(Overlay target);
   void closeOverlayToPage();
   void discardOverlayPage();
@@ -255,6 +259,41 @@ class EpubReaderActivity final : public ReaderActivity {
   void stepFontSize(int direction);
 #endif
   void paintOverlayPopup();
+  // Puts the clean page back and draws the overlay over it again.
+  void repaintOverlay();
+  // Paints the overlay over itself, for a change that keeps its size.
+  void redrawOverlay();
+  // Input of an open option picker; false when none is open.
+  bool handleOverlayPopup();
+  void gotoSpine(int target);
+  void runOverlayAction(EpubReaderMenuActivity::MenuAction action);
+
+  // Reader sheets (ThemeMetrics::readerSheets), in ReaderSheets.cpp. They take
+  // the place of the toolbar's drawing and input; the overlay states, the page
+  // snapshot and the actions are shared.
+  static bool usesReaderSheets();
+  // Fills the rows of the panel about to open.
+  bool prepareSheet(Overlay target);
+  void buildSheetActions();
+  void describeActions(NeoReaderUi::SheetModel& model);
+  void renderSheet();
+  void handleSheetInput();
+  void handleSheetMenuInput(const ReaderToolbarUi::Routed& routed);
+  void handleSheetPanelInput(const ReaderToolbarUi::Routed& routed);
+  void runSheetTool(int tool);
+  void activateSheetRow(int row);
+  void leaveSheetPanel();
+  void gotoChapterPage(int page);
+  void toggleSheetBookmark();
+  void moveSheetRow(int row);
+  NeoReaderUi& sheetUi() { return static_cast<NeoReaderUi&>(*toolbarUi); }
+  int sheetRowCount() const;
+  std::unique_ptr<ReaderTextPanel> textPanel;
+  // The More panel shows its second level.
+  bool moreActionsOpen = false;
+
+  // Contents screens with tabs, for the same themes.
+  void openContents(ReaderContentsTab tab, bool returnToMenu);
   // Persist the reader text settings, (re)load the selected SD font, and
   // re-paginate the current chapter so changes apply without re-opening the book.
   void applyReaderTextSettings();
@@ -278,6 +317,8 @@ class EpubReaderActivity final : public ReaderActivity {
   void toggleAutoPageTurn(uint8_t selectedPageTurnOption);
   void loadCachedBookmarks();
   void addBookmark();
+  // Adds or removes this page's bookmark, without a message or a repaint.
+  bool toggleBookmark();
   void updateBookmarkFlag();
 
   void navigateToHref(const std::string& href, bool savePosition = false);

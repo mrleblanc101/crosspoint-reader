@@ -6,6 +6,7 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <cstdio>
 
 #include "ClippingStore.h"
 #include "DictionaryDefinitionActivity.h"
@@ -13,6 +14,7 @@
 #include "clippings/ClippingPreview.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/readerSheetIcons.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
@@ -20,21 +22,26 @@ namespace fui = freeink::ui;
 namespace {
 
 constexpr int ENTER_DELETE_MODE_MS = 700;
+constexpr int CARD_TEXT_LINES = 3;
 
 }  // namespace
 
-EpubReaderClippingListActivity::EpubReaderClippingListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-    : UiListActivity("EpubReaderClippings", renderer, mappedInput, /*wantsTouchLongPress=*/true) {}
+EpubReaderClippingListActivity::EpubReaderClippingListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                                               std::string bookTitle)
+    : ReaderContentsListActivity("EpubReaderClippings", renderer, mappedInput, ReaderContentsTab::Clippings,
+                                 std::move(bookTitle), /*wantsTouchLongPress=*/true) {}
 
 void EpubReaderClippingListActivity::onEnter() {
-  UiListActivity::onEnter();
+  ReaderContentsListActivity::onEnter();
   initialListRender = true;
   rebuildRows();
 }
 
 int EpubReaderClippingListActivity::listCount() const { return static_cast<int>(CLIPPINGS.clippingCount()); }
 
-const char* EpubReaderClippingListActivity::headerTitle() const { return tr(STR_CLIPPINGS); }
+const char* EpubReaderClippingListActivity::headerTitle() const {
+  return tabbed() ? ReaderContentsListActivity::headerTitle() : tr(STR_CLIPPINGS);
+}
 
 void EpubReaderClippingListActivity::rebuildRows() {
   windowStart = -1;
@@ -142,11 +149,11 @@ void EpubReaderClippingListActivity::deleteSelected() {
     return;
   }
   rebuildRows();
-  if (listCount() == 0) {
+  if (listCount() == 0 && !tabbed()) {
     finish();
     return;
   }
-  if (nav.selected >= listCount()) nav.selected = listCount() - 1;
+  if (nav.selected >= listCount()) nav.selected = std::max(0, listCount() - 1);
   nav.follow(listCount());
 }
 
@@ -157,7 +164,21 @@ bool EpubReaderClippingListActivity::handleCustomInput() {
     requestUpdate();
     return true;
   }
-  return false;
+  return handleTabButtons();
+}
+
+void EpubReaderClippingListActivity::describeCard(const int index, Card& card) {
+  if (index < windowStart || index >= windowStart + windowCount) refreshRowWindow(index);
+  const int slot = index - windowStart;
+  const Clipping* clipping = CLIPPINGS.clippingAt(static_cast<size_t>(index));
+  card.icon = &icon_sheet_clipping_26;
+  card.title = rowItems[slot].label;
+  if (clipping) {
+    snprintf(cardPage, sizeof(cardPage), "%u/%u", clipping->startPage + 1U, static_cast<unsigned>(clipping->pageCount));
+    card.meta = cardPage;
+  }
+  card.text = previews[slot].data();
+  card.quote = true;
 }
 
 bool EpubReaderClippingListActivity::handleButtons() {
@@ -179,6 +200,15 @@ bool EpubReaderClippingListActivity::handleButtons() {
 void EpubReaderClippingListActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  if (tabbed()) {
+    buildTabs(screen);
+    if (listCount() == 0) {
+      drawEmpty(screen, icon_sheet_clipping_48, tr(STR_NO_CLIPPINGS));
+    } else {
+      buildCards(screen, CARD_TEXT_LINES);
+    }
+    return;
+  }
   if (listCount() == 0) {
     screen.centeredText(tr(STR_NO_CLIPPINGS), screen.theme().bodyText);
     return;

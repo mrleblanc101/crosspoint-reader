@@ -804,6 +804,20 @@ Available options include:
 
 Press **Back** at any time to close the menu and return to your current page.
 
+#### Reader menu in the Neo theme
+
+The Neo theme always opens the reader menu as a sheet at the bottom of the page, so **Reader Menu Style** is not in its Settings and has no effect. The page above stays visible, darkened. The menu shows the chapter, the page in the chapter, and the progress in the book:
+
+- **Page slider** – Drag or tap it to go to another page of the current chapter. The arrows beside it open the previous and next chapter (**Side Up** and **Side Down** on devices with buttons). To move through the whole book, use **Go to %**.
+- **Bookmark ribbon** – The ribbon in the menu's top right corner is solid when the page has a bookmark. On touch devices, tap it to add or remove one. With buttons, use **More → More Actions → Toggle Bookmark**.
+- **Contents** – Opens a page with four tabs: **Contents**, **Bookmarks**, **Clippings**, and **Footnotes**. **Side Up** and **Side Down** move through a list, **Left** and **Right** change the tab. The percentage beside a chapter is about where it starts in the book. **Footnotes** lists the links and footnotes of the current page. Hold a bookmark (or hold **Confirm** on it) for its actions; do the same on a clipping to delete it.
+- **Appearance** – Text settings in three tabs, **Font**, **Layout**, and **Advanced**. Changes apply to the page behind the sheet at once. A row with an arrow opens its list of choices, which stays open so you can compare them; **Back** returns to the tabs.
+- **Rotate** – Choose the reading orientation.
+- **Sync** – Sync progress. Without sync credentials it tells you where to enter them.
+- **More** – Auto page turn (in pages per minute), tilt page turn (on devices with a tilt sensor), the paired Bluetooth page turner, **Go to %**, sync, screenshot, QR code, and **Delete Book Cache**. **More Actions** at the end has the bookmark, clipping, dictionary, night mode, frontlight, and **Go Home** actions.
+
+Tap the page above the menu to close it. From **Appearance** or **More**, that tap goes one step back.
+
 ### 5.1 Chapter Selection
 
 Accessible by selecting **Chapters** from the Reader Menu.
@@ -813,6 +827,8 @@ Accessible by selecting **Chapters** from the Reader Menu.
 3. *Alternatively, press **Back** to cancel and return to your current page.*
 
 On touch devices, tap a chapter to open it. A check mark shows the current chapter.
+
+In the Neo theme, open **Contents** instead. **Side Up** and **Side Down** move through the chapters, **Left** and **Right** change the tab, and the current chapter is highlighted instead of checked.
 
 ---
 

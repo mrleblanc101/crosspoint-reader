@@ -4,6 +4,8 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
+#include <algorithm>
+#include <cstdio>
 #include <string>
 
 #include "MappedInputManager.h"
@@ -11,6 +13,7 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/navIcons.h"
+#include "util/FocusHighlight.h"
 
 namespace fui = freeink::ui;
 
@@ -21,12 +24,13 @@ EpubReaderChapterSelectionActivity::EpubReaderChapterSelectionActivity(GfxRender
                                                                        MappedInputManager& mappedInput,
                                                                        const std::shared_ptr<Epub>& epub,
                                                                        const int currentTocIndex)
-    : UiListActivity("EpubReaderChapterSelection", renderer, mappedInput),
+    : ReaderContentsListActivity("EpubReaderChapterSelection", renderer, mappedInput, ReaderContentsTab::Contents,
+                                 epub ? epub->getTitle() : std::string()),
       epub(epub),
       currentTocIndex(currentTocIndex) {}
 
 void EpubReaderChapterSelectionActivity::onEnter() {
-  UiListActivity::onEnter();
+  ReaderContentsListActivity::onEnter();
 
   // The reader underneath pins its page-render glyph arenas while this
   // overlay is up. clearCache() is heap-adaptive: below the retention floor
@@ -68,7 +72,13 @@ void EpubReaderChapterSelectionActivity::refreshTocWindow(const int start) {
     fui::ListItem item;
     item.label = windowLabels[i].c_str();
     item.actionValue = static_cast<int16_t>(clamped + i);
-    if (mappedInput.hasTouch() && clamped + i == currentTocIndex) item.valueIcon = &CURRENT_MARK;
+    if (tabbed() && tocItem.spineIndex >= 0) {
+      const int percent = static_cast<int>(epub->calculateProgress(tocItem.spineIndex, 0.0f) * 100.0f + 0.5f);
+      snprintf(windowValues[i], sizeof(windowValues[i]), "%d%%", percent);
+      item.value = windowValues[i];
+      item.bold = clamped + i == currentTocIndex;
+    } else if (mappedInput.hasTouch() && clamped + i == currentTocIndex)
+      item.valueIcon = &CURRENT_MARK;
     windowItems[i] = item;
   }
   windowStart = clamped;
@@ -133,6 +143,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   if (!epub) {
     return;
   }
+  buildTabs(screen);
   if (listCount() == 0) {
     screen.centeredText(tr(STR_NO_CHAPTERS), screen.theme().bodyText);
     return;
@@ -141,16 +152,31 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   fui::ListProps props = makeListProps();
   props.count = static_cast<uint16_t>(listCount());
   props.action = ACTION_ROW;
+  if (tabbed()) {
+    // Taller rows on tall screens: the app routes 24 touch targets at most.
+    props.rowHeight = std::max<int>(TAB_ROW_HEIGHT, renderer.getScreenHeight() / 44 * 2);
+    props.valueText.font = fui::GfxRendererTarget::FONT_LABEL;
+    props.valueText.align = fui::TextAlign::Right;
+  }
   syncListViewport(screen, props);
   // Materialize the row window for the final viewport (syncListViewport just
   // applied follow/clamping to nav.top) and hand list() the window with its
   // absolute base index.
   refreshTocWindow(nav.top);
+  if (tabbed() && !focus_highlight::visible() && currentTocIndex >= nav.top) {
+    // No cursor on screen: the chapter being read is the solid row.
+    // makeListProps() took the fill out of the selected style.
+    props.selectedIndex = static_cast<int16_t>(currentTocIndex);
+    props.rowStyles.selected.background = fui::Paint::solid(fui::Color::Black);
+    props.rowStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
+    props.rowStyles.selected.radius = screen.theme().listRowRadius;
+  }
   props.items = windowItems;
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
   screen.list(props);
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {
-  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false), tr(STR_SELECT_CHAPTER));
+  GUI.drawHeader(renderer, UITheme::getInstance().getHeaderRect(renderer, true, false),
+                 tabbed() ? headerTitle() : tr(STR_SELECT_CHAPTER));
 }

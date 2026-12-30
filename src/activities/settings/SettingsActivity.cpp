@@ -87,6 +87,10 @@ SettingsSection sectionFor(const SettingInfo& setting) {
       return filesOptionsInHeader() ? SettingsSection::End : SettingsSection::Library;
     }
   }
+  // One reader menu there, so nothing to choose.
+  if (field == &CrossPointSettings::readerMenuStyle && UITheme::getInstance().getMetrics().readerSheets) {
+    return SettingsSection::End;
+  }
   if (setting.nameId == StrId::STR_LIBRARY_VIEW || setting.valuePtr == &CrossPointSettings::libraryUseMetadata ||
       setting.valuePtr == &CrossPointSettings::libraryRecentOpenedOnly ||
       setting.valuePtr == &CrossPointSettings::removeReadBooksFromRecents ||

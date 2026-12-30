@@ -48,7 +48,7 @@ void ReaderToolbarUi::begin() {
   resetUi();
   pending_ = Routed{};
   nav_.reset();
-  for (fui::ActionId id = ACTION_DISMISS; id <= ACTION_ROW; ++id) {
+  for (fui::ActionId id = ACTION_DISMISS; id <= EVENT_COUNT; ++id) {
     app.on(id, &ReaderToolbarUi::onAction, this);
   }
   app.setScreen(&ReaderToolbarUi::screenFn, this);
@@ -81,19 +81,20 @@ void ReaderToolbarUi::onAction(const fui::ActionEvent& event, void* user) {
   Routed& out = self->pending_;
   out.value = event.value;
   out.permille = event.dragPermille;
-  if (event.action >= ACTION_DISMISS && event.action <= ACTION_ROW) out.event = static_cast<Event>(event.action);
+  if (event.action >= ACTION_DISMISS && event.action <= EVENT_COUNT) out.event = static_cast<Event>(event.action);
   if (out.event == Event::Scrub && event.dragPermille < 0) out.event = Event::None;
   // A handled action repaints through the reader's own fast path, not through
   // app.invalidate(): the page underneath is the reader's to draw.
   self->app.clearTapFlash();
 }
 
-void ReaderToolbarUi::screenFn(UiScreen& screen, void* user) {
-  auto* self = static_cast<ReaderToolbarUi*>(user);
-  if (self->model_.panel) {
-    self->buildPanel(screen);
+void ReaderToolbarUi::screenFn(UiScreen& screen, void* user) { static_cast<ReaderToolbarUi*>(user)->build(screen); }
+
+void ReaderToolbarUi::build(UiScreen& screen) {
+  if (model_.panel) {
+    buildPanel(screen);
   } else {
-    self->buildToolbar(screen);
+    buildToolbar(screen);
   }
 }
 

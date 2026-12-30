@@ -6,10 +6,10 @@
 #include <vector>
 
 #include "../../BookmarkEntry.h"
-#include "activities/UiListActivity.h"
+#include "ReaderContentsListActivity.h"
 #include "components/OptionPopup.h"
 
-class EpubReaderBookmarksActivity final : public UiListActivity {
+class EpubReaderBookmarksActivity final : public ReaderContentsListActivity {
   // The list rides the UiListActivity scaffold (themed rows, touch routing);
   // the title keeps its legacy draw, and OptionPopup keeps its legacy overlay
   // rendering for the delete confirmation.
@@ -21,6 +21,7 @@ class EpubReaderBookmarksActivity final : public UiListActivity {
   // used to re-compose a percentage/chapter/TOC-title subtitle string per
   // bookmark on every render (cursor move, tap flash, ...).
   std::vector<std::string> bookmarkSubtitles;
+  std::vector<std::string> bookmarkPositions;  // "12/40  3%", for the cards
   std::vector<freeink::ui::ListItem> bookmarkRowItems;
   void rebuildBookmarkRowItems();
   bool confirmingDelete = false;
@@ -35,10 +36,11 @@ class EpubReaderBookmarksActivity final : public UiListActivity {
  private:
   int listCount() const override { return static_cast<int>(bookmarks.size()); }
   void buildScreen(UiScreen& screen) override;
+  void describeCard(int index, Card& card) override;
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;
 #if FREEINK_CAP_TOUCH
-  bool canSwipeDelete(int index) const override { return index >= 0 && index < listCount(); }
+  bool canSwipeDelete(int index) const override { return !tabbed() && index >= 0 && index < listCount(); }
   void swipeDelete(int index) override;
 #endif
   // Popup handling runs before everything else each pass.

@@ -135,6 +135,7 @@ struct ThemeMetrics {
   bool messagePages = false;     // messages and confirmations fill the screen: icon, heading, buttons
   bool tabPills = false;         // equal pills over a full-width rule; the one in use is always solid
   bool libraryCovers = false;    // the Library shows covers and progress, one page at a time
+  bool readerSheets = false;     // reader menu and panels are sheets over a darkened page; Contents has tabs
   int pageFooterHeight = 0;      // bar with page chevrons under lists that overflow, 0 = scroll indicator
 };
 

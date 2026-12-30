@@ -30,7 +30,10 @@ class EpubReaderMenuActivity final : public UiListActivity {
     GO_HOME,
     SYNC,
     DELETE_CACHE,
-    DICTIONARY
+    DICTIONARY,
+    // Reader sheets only
+    TILT_PAGE_TURN,
+    MORE_ACTIONS
   };
 
   struct MenuItem {

@@ -1,0 +1,29 @@
+# Neo reader menu (28), its panel rows (26), and empty pages (48).
+# Regenerate from the repository root with the Lucide icons unpacked in <lucide>:
+#   python3 freeink-sdk/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/readerSheetIcons.manifest \
+#     --svgdir <lucide>/icons \
+#     --sizes 26,28,48 --out src/components/icons/readerSheetIcons.h
+sheet-contents = list
+sheet-text = type
+sheet-orientation = rotate-ccw-square
+sheet-sync = cloud-sync
+sheet-more = ellipsis
+sheet-prev = chevron-left
+sheet-next = chevron-right
+sheet-back = arrow-left
+sheet-check = check
+sheet-timer = timer
+sheet-tilt = rotate-3d
+sheet-bluetooth = bluetooth
+sheet-percent = hash
+sheet-screenshot = camera
+sheet-qr = qr-code
+sheet-delete = trash
+sheet-bookmark = bookmark
+sheet-clipping = scissors
+sheet-lookup = search
+sheet-night = moon
+sheet-light = lightbulb
+sheet-home = house
+sheet-footnote = asterisk

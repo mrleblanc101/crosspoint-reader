@@ -1,0 +1,4 @@
+add_executable(ReaderSliderTest ReaderSliderTest.cpp)
+target_include_directories(ReaderSliderTest PRIVATE ${REPO_ROOT}/src)
+target_link_libraries(ReaderSliderTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(ReaderSliderTest)

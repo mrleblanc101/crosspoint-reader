@@ -23,6 +23,19 @@ inline constexpr StrId CHARACTER_SPACING_IDS[] = {StrId::STR_SPACING_MINUS_2, St
                                                   StrId::STR_SPACING_PLUS_2};
 static_assert(std::size(CHARACTER_SPACING_IDS) == 2 * CrossPointSettings::CHARACTER_SPACING_OFFSET + 1);
 
+// From WORD_SPACING_MIN up, one step each.
+inline constexpr StrId WORD_SPACING_IDS[] = {StrId::STR_SPACING_50_PERCENT,  StrId::STR_SPACING_75_PERCENT,
+                                             StrId::STR_SPACING_100_PERCENT, StrId::STR_SPACING_125_PERCENT,
+                                             StrId::STR_SPACING_150_PERCENT, StrId::STR_SPACING_175_PERCENT,
+                                             StrId::STR_SPACING_200_PERCENT};
+static_assert(std::size(WORD_SPACING_IDS) ==
+              (CrossPointSettings::WORD_SPACING_MAX - CrossPointSettings::WORD_SPACING_MIN) /
+                      CrossPointSettings::WORD_SPACING_STEP +
+                  1);
+
+inline constexpr StrId PUBLISHER_FONTS_IDS[] = {StrId::STR_STATE_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS,
+                                                StrId::STR_PUBLISHER_FONTS_ALL};
+
 inline constexpr StrId PROGRESS_BAR_IDS[] = {StrId::STR_BOOK, StrId::STR_CHAPTER, StrId::STR_HIDE};
 static_assert(std::size(PROGRESS_BAR_IDS) == CrossPointSettings::STATUS_BAR_PROGRESS_BAR_COUNT);
 

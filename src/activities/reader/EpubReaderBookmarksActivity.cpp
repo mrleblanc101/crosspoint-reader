@@ -12,22 +12,25 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/readerSheetIcons.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
 
 namespace {
 constexpr int ENTER_ACTIONS_MODE_MS = 700;
+constexpr int CARD_TEXT_LINES = 2;
 }  // namespace
 
 EpubReaderBookmarksActivity::EpubReaderBookmarksActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                                          const std::shared_ptr<Epub>& epub, const std::string& epubPath)
-    : UiListActivity("EpubReaderBookmarks", renderer, mappedInput, /*wantsTouchLongPress=*/true),
+    : ReaderContentsListActivity("EpubReaderBookmarks", renderer, mappedInput, ReaderContentsTab::Bookmarks,
+                                 epub ? epub->getTitle() : std::string(), /*wantsTouchLongPress=*/true),
       epub(epub),
       epubPath(epubPath) {}
 
 void EpubReaderBookmarksActivity::onEnter() {
-  UiListActivity::onEnter();
+  ReaderContentsListActivity::onEnter();
 
   if (!epub) {
     return;
@@ -44,6 +47,7 @@ void EpubReaderBookmarksActivity::onEnter() {
 // percentage/chapter/TOC-title subtitle string per bookmark each time.
 void EpubReaderBookmarksActivity::rebuildBookmarkRowItems() {
   bookmarkSubtitles.clear();
+  bookmarkPositions.clear();
   bookmarkRowItems.clear();
   if (!epub) {
     return;
@@ -53,7 +57,19 @@ void EpubReaderBookmarksActivity::rebuildBookmarkRowItems() {
   for (const auto& bookmark : bookmarks) {
     const auto tocIndex = epub->getTocIndexForSpineIndex(bookmark.computedSpineIndex);
     const auto tocTitle = (tocIndex >= 0) ? epub->getTocItem(tocIndex).title : tr(STR_UNNAMED);
-    std::string subtitle = std::to_string((int)(std::clamp(bookmark.percentage, 0.0f, 1.0f) * 100.0f + 0.5f)) + "% - ";
+    const std::string percent =
+        std::to_string((int)(std::clamp(bookmark.percentage, 0.0f, 1.0f) * 100.0f + 0.5f)) + "%";
+    if (tabbed()) {
+      bookmarkSubtitles.push_back(tocTitle);
+      std::string position;
+      if (bookmark.computedChapterPageCount > 0) {
+        position = std::to_string(bookmark.computedChapterProgress + 1) + "/" +
+                   std::to_string(bookmark.computedChapterPageCount) + "  ";
+      }
+      bookmarkPositions.push_back(position + percent);
+      continue;
+    }
+    std::string subtitle = percent + " - ";
     if (bookmark.computedChapterPageCount > 0) {
       subtitle += std::to_string(bookmark.computedChapterProgress + 1) + "/" +
                   std::to_string(bookmark.computedChapterPageCount) + " - ";
@@ -113,6 +129,14 @@ void EpubReaderBookmarksActivity::onRowLongPress(const int index) {
   showBookmarkActions();
 }
 
+void EpubReaderBookmarksActivity::describeCard(const int index, Card& card) {
+  const auto& bookmark = bookmarks[index];
+  card.icon = &icon_sheet_bookmark_26;
+  card.title = bookmarkSubtitles[index].c_str();
+  card.meta = bookmarkPositions[index].c_str();
+  card.text = bookmark.name.empty() ? bookmark.summary.c_str() : bookmark.name.c_str();
+}
+
 bool EpubReaderBookmarksActivity::handleCustomInput() {
   // Bookmark action or delete confirmation popup.
   if (confirmPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
@@ -122,7 +146,7 @@ bool EpubReaderBookmarksActivity::handleCustomInput() {
     requestUpdate();
     return true;
   }
-  return false;
+  return handleTabButtons();
 }
 
 bool EpubReaderBookmarksActivity::handleButtons() {
@@ -237,7 +261,7 @@ void EpubReaderBookmarksActivity::deleteSelectedBookmark() {
     nav.selected--;
   }
 
-  if (bookmarks.empty()) {
+  if (bookmarks.empty() && !tabbed()) {
     ActivityResult result;
     result.isCancelled = true;
     setResult(std::move(result));
@@ -252,6 +276,15 @@ void EpubReaderBookmarksActivity::deleteSelectedBookmark() {
 void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
+  if (tabbed()) {
+    buildTabs(screen);
+    if (bookmarks.empty()) {
+      drawEmpty(screen, icon_sheet_bookmark_48, tr(STR_NO_BOOKMARKS));
+    } else {
+      buildCards(screen, CARD_TEXT_LINES);
+    }
+    return;
+  }
 
   if (bookmarks.empty()) {
     screen.centeredText(tr(STR_NO_BOOKMARKS), screen.theme().bodyText);
@@ -281,7 +314,12 @@ void EpubReaderBookmarksActivity::buildScreen(UiScreen& screen) {
   screen.list(props);
 }
 
-void EpubReaderBookmarksActivity::render(RenderLock&&) {
+void EpubReaderBookmarksActivity::render(RenderLock&& lock) {
+  if (tabbed()) {
+    if (confirmPopup.processRender(renderer, mappedInput)) return;
+    UiListActivity::render(std::move(lock));
+    return;
+  }
   renderer.clearScreen();
 
   const auto pageWidth = renderer.getScreenWidth();

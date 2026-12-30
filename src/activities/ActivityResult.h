@@ -78,13 +78,20 @@ struct FootnoteResult {
   std::string href;
 };
 
+// Another tab of the reader's Contents screens was chosen.
+enum class ReaderContentsTab : uint8_t { Contents, Bookmarks, Clippings, Footnotes };
+
+struct ContentsTabResult {
+  ReaderContentsTab tab = ReaderContentsTab::Contents;
+};
+
 struct FilePathResult {
   std::string path;
 };
 
-using ResultVariant =
-    std::variant<std::monostate, WifiResult, KeyboardResult, MenuResult, ChapterResult, PercentResult, IntervalResult,
-                 PageResult, ClippingResult, ProgressChangeResult, NetworkModeResult, FootnoteResult, FilePathResult>;
+using ResultVariant = std::variant<std::monostate, WifiResult, KeyboardResult, MenuResult, ChapterResult, PercentResult,
+                                   IntervalResult, PageResult, ClippingResult, ProgressChangeResult, NetworkModeResult,
+                                   FootnoteResult, FilePathResult, ContentsTabResult>;
 
 struct ActivityResult {
   bool isCancelled = false;
