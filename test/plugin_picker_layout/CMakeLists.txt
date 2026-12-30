@@ -12,3 +12,8 @@ target_include_directories(PluginPickerLayoutTest PRIVATE
 )
 target_link_libraries(PluginPickerLayoutTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(PluginPickerLayoutTest)
+
+add_executable(PluginPickerRowsTest PluginPickerRowsTest.cpp)
+target_include_directories(PluginPickerRowsTest PRIVATE ${REPO_ROOT}/src/activities/plugins)
+target_link_libraries(PluginPickerRowsTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(PluginPickerRowsTest)

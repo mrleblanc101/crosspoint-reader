@@ -16,8 +16,9 @@ and the firmware carries no vendor names, URLs, or file-format knowledge.
 
 **Discovery and the on-device list.** The plugin subsystem is controlled by
 **Settings → Connectivity → Plugins**. When enabled, **Plugins** is
-shown on the Home screen even when no plugins are installed. In the Neo theme it
-is under **Home → Apps**. Every plugin folder
+shown on the Home screen even when no plugins are installed. In the Neo theme,
+**Home → Apps** lists the plugins instead, with Plugin Hub on top as
+**Marketplace**. Every plugin folder
 (anything holding a `manifest.json`, `plugin.js`, or `device.json`) appears under
 **Home → Plugins**, showing its `title` and one-line `description`. Selecting a
 plugin with an on-device catalog (`device.json`
@@ -78,6 +79,10 @@ discover, and update plugins** entry. Selecting it offers:
 - **Hide** — hide only the synthetic Plugin Hub install entry. Installed and
   sideloaded plugins continue to work normally.
 - **Cancel** — leave the entry visible and make no changes.
+
+In the Neo theme the entry is called **Marketplace** and is in **Home → Apps**.
+It also shows while plugins are off, if the card has no plugins; installing
+Plugin Hub then turns plugins on.
 
 The **Hide** preference persists across reboots. Setting **Settings → Connectivity →
 Plugins** to **Enabled** clears it, which brings the installer entry back.

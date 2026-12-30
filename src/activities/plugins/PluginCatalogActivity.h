@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "PluginCatalogPaging.h"
+#include "PluginPickerRows.h"
 #include "activities/CatalogActivity.h"
 #include "components/OptionPopup.h"
 #include "network/HttpDownloader.h"
@@ -42,9 +43,14 @@ std::vector<PluginRef> discoverPlugins(const std::vector<PluginLocations::Entry>
 // See docs/sd-plugins.md for the device.json schema.
 class PluginCatalogActivity final : public CatalogActivity {
  public:
-  // rootMode returns Home instead of popping to Settings.
+  // What the picker lists: the installed plugins, or Neo's Apps screen, which
+  // puts them between Marketplace (Plugin Hub), Online Catalogs and Manage.
+  enum class PickerMode : uint8_t { Plugins, Apps };
+
+  // returningFrom is the Apps row to select first.
   // Out-of-line construction/destruction needs the complete SecureHttpClient type.
-  explicit PluginCatalogActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool rootMode = false);
+  explicit PluginCatalogActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, PickerMode pickerMode,
+                                 AppsScreen returningFrom = AppsScreen::None);
   ~PluginCatalogActivity() override;
 
   void onEnter() override;
@@ -150,7 +156,8 @@ class PluginCatalogActivity final : public CatalogActivity {
   bool showPluginHubInstallRow = false;
   bool ignoreHubInstallerBackRelease = false;
   OptionPopup pluginHubPopup;
-  bool rootMode = false;
+  const PickerMode pickerMode;
+  AppsScreen returningFrom;      // consumed by the first picker build
   std::string pickerReturnName;  // plugin identity to reselect after leaving a catalog
   std::string downloadFailure;   // shown after "Download failed", e.g. "HTTP 404"
   std::vector<Item> items;
@@ -180,6 +187,13 @@ class PluginCatalogActivity final : public CatalogActivity {
   // QR placement measured by buildScreen (AUTH state); drawn as a raw-renderer
   // overlay in drawFooter() after the app has painted.
   freeink::ui::Rect authQrRect{};
+
+  using PickerRow = pluginpicker::Row;
+  bool isAppsPicker() const { return pickerMode == PickerMode::Apps; }
+  bool isMarketplaceRow(const PickerRow& row) const;
+  pluginpicker::Layout pickerLayout() const;
+  void selectPickerRow();
+  void showHubInstallOptions();
 
   void enterPluginPicker();
   void enterCatalog();
@@ -220,6 +234,7 @@ class PluginCatalogActivity final : public CatalogActivity {
   void onBackButton() override;
   void drawFooter() override;
   void rebuildRowItems();
+  void styleAppsRows(UiScreen& screen, freeink::ui::ListProps& props) const;
   // Items (and the interaction table indexing them) are about to be replaced:
   // stop routing and mark the row buffer for rebuild.
   void releaseRows();
