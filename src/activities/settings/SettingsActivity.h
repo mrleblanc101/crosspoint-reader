@@ -179,4 +179,5 @@ class SettingsActivity final : public UiListActivity {
   // Draws the header and rows into the frame. Render task, under the render lock.
   void paintPage();
   void render(RenderLock&& lock) override;
+  bool allowsControlCenter() const override { return !optionPopup.blocksControlCenter(); }
 };

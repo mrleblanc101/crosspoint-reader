@@ -464,7 +464,7 @@ CrossPoint supports saving multiple OPDS servers and switching between them when
 
 4. Use **Delete Server** inside a server entry to remove it. In the Neo theme, use **Delete** in the sheet.
 
-In the Neo theme, the gear at the top right of Online Catalogs opens **Catalog Options**, with **Download folder** and **Filename format**. On devices without a touchscreen the two options are rows below the servers.
+In the Neo theme, the three dots at the top right of Online Catalogs open the **Catalog Options** sheet, with **Download folder** and **Filename format**. On devices without a touchscreen the two options are rows below the servers.
 
 Behavior notes:
 

@@ -356,7 +356,13 @@ class OptionPopup {
     switches = true;
     switchedOn = on;
   }
+  // Call after show(), on themes with sheets: the current value of the setting
+  // each option opens, at the end of its row.
+  void setValues(std::vector<std::string> optionValues) { values = std::move(optionValues); }
   bool isActive() const { return active; }
+  // An activity with an open sheet draws only the sheet, so it can't repaint
+  // the page the control centre covered.
+  bool blocksControlCenter() const { return active && UITheme::getInstance().getMetrics().optionSheet; }
   const char* optionLabel(int index) const { return ownedStrings[index].c_str(); }
 
   // Close without firing the callback (the surface under the popup is going
@@ -548,6 +554,18 @@ class OptionPopup {
         content.width = fui::clampI16(content.width - icon.w - ICON_GAP);
       }
       fui::TextStyle style = fui::textStyleWithForeground(props.buttonText, ink);
+      if (!values.empty()) {
+        // The name stays whole; a long value is cut.
+        constexpr int VALUE_GAP = 16;
+        const int name = std::min<int>(
+            target.measureText(style.font, ownedStrings[index].c_str(), style).width + VALUE_GAP, content.width);
+        fui::TextStyle valueStyle = style;
+        valueStyle.font = FONT_LIST_DETAIL;
+        valueStyle.align = fui::TextAlign::Right;
+        target.text(fui::makeRect(content.x + name, content.y, content.width - name, content.height),
+                    values[index].c_str(), valueStyle);
+        content.width = fui::clampI16(name);
+      }
       style.align = fui::TextAlign::Left;
       target.text(content, ownedStrings[index].c_str(), style);
     }
@@ -579,6 +597,7 @@ class OptionPopup {
     prompt = false;
     titleIcon = nullptr;
     icons.clear();
+    values.clear();
     switches = false;
     uiReady = false;
     active = count > 0;
@@ -590,6 +609,7 @@ class OptionPopup {
   std::string message;
   std::vector<std::string> ownedStrings;
   std::vector<const freeink::Icon*> icons;
+  std::vector<std::string> values;
   std::atomic<int> selectedIndex{0};
   int currentOption = NO_CURRENT_OPTION;
   bool prompt = false;

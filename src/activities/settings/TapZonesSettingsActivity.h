@@ -32,6 +32,7 @@ class TapZonesSettingsActivity final : public UiListActivity {
   void activateIndex(int index) override;
   bool handleCustomInput() override;
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !optionPopup.blocksControlCenter(); }
   void showNeedMenuMessage();
   static void resetActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
 };

@@ -19,6 +19,7 @@
 #include "components/CatalogScreens.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/headerIcons.h"
 #include "components/icons/libraryIcons.h"
 #include "util/OpdsFilename.h"
 
@@ -42,6 +43,8 @@ std::string normalizeFolder(std::string v) {
   return v;
 }
 
+const char* folderText() { return SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT); }
+
 // Label shown for the current OPDS filename format in the list subtitle.
 StrId opdsFormatLabel(uint8_t format) {
   switch (format) {
@@ -62,9 +65,7 @@ OpdsServerListActivity::OpdsServerListActivity(GfxRenderer& renderer, MappedInpu
                      /*wantsTouchLongPress=*/mode == Mode::Picker && neoSettingsGroups()),
       mode(mode) {}
 
-int OpdsServerListActivity::serverRows() const {
-  return mode == Mode::Options ? 0 : static_cast<int>(OPDS_STORE.getCount());
-}
+int OpdsServerListActivity::serverRows() const { return static_cast<int>(OPDS_STORE.getCount()); }
 
 bool OpdsServerListActivity::managesFromPicker() const { return mode == Mode::Picker && neoSettingsGroups(); }
 
@@ -76,9 +77,8 @@ void OpdsServerListActivity::onEnter() {
       ACTION_OPTIONS,
       [](const fui::ActionEvent&, void* user) { static_cast<OpdsServerListActivity*>(user)->openOptions(); }, this);
 
-  // Reload from disk in case servers were added/removed by a subactivity or the web UI.
-  // Options shows none, and the rows of the list below it point into the store.
-  if (mode != Mode::Options) OPDS_STORE.loadFromFile();
+  // Reload from disk in case servers were added/removed by a subactivity or the web UI
+  OPDS_STORE.loadFromFile();
   nav.selected = 0;
   rebuildRowItems();
 }
@@ -110,7 +110,7 @@ void OpdsServerListActivity::rebuildRowItems() {
       GUI.setNavigationRow(item);
     }
   }
-  if (mode != Mode::Options) addRow = append(tr(STR_ADD_SERVER));
+  addRow = append(tr(STR_ADD_SERVER));
   // Neo's picker lists the options itself when it has no button for them.
   if (mode != Mode::Picker || (managesFromPicker() && !hasOptionsButton())) {
     folderRow = append(tr(STR_OPDS_DOWNLOAD_FOLDER));
@@ -154,7 +154,6 @@ void OpdsServerListActivity::onBackButton() {
 }
 
 const char* OpdsServerListActivity::headerTitle() const {
-  if (mode == Mode::Options) return tr(STR_CATALOG_OPTIONS);
   return managesFromPicker() ? tr(STR_ONLINE_CATALOGS) : tr(STR_OPDS_SERVERS);
 }
 
@@ -210,6 +209,7 @@ void OpdsServerListActivity::editFolder() {
       SETTINGS.saveToFile();
       requestUpdate();
     }
+    returnToOptions();
   };
   startActivityForResult(
       std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_OPDS_DOWNLOAD_FOLDER),
@@ -221,23 +221,39 @@ void OpdsServerListActivity::editFolder() {
 void OpdsServerListActivity::chooseFormat() {
   static constexpr StrId formatLabels[] = {StrId::STR_FMT_AUTHOR_TITLE, StrId::STR_FMT_TITLE_AUTHOR,
                                            StrId::STR_FMT_TITLE, StrId::STR_FMT_SERVER_FILENAME};
+  // The options sheet may still be drawing: keep the render task out.
+  RenderLock lock(*this);
   optionPopup.show(StrId::STR_OPDS_FILENAME_FORMAT, formatLabels, static_cast<int>(OpdsFilenameFormat::Count),
-                   SETTINGS.opdsFilenameFormat, [](int idx) {
+                   SETTINGS.opdsFilenameFormat, [this](int idx) {
                      SETTINGS.opdsFilenameFormat = static_cast<uint8_t>(idx);
                      SETTINGS.saveToFile();
+                     returnToOptions();
                    });
+  lock.unlock();
   requestUpdate();
 }
 
 void OpdsServerListActivity::openOptions() {
   if (optionPopup.isActive()) return;
   app.clearTapFlash();
-  auto options = makeUniqueNoThrow<OpdsServerListActivity>(renderer, mappedInput, Mode::Options);
-  if (!options) {
-    LOG_ERR("OPS", "OOM: catalog options");
-    return;
-  }
-  startActivityForResult(std::move(options), [this](const ActivityResult&) { requestUpdate(); });
+  static constexpr StrId labels[] = {StrId::STR_OPDS_DOWNLOAD_FOLDER, StrId::STR_OPDS_FILENAME_FORMAT};
+  RenderLock lock(*this);
+  optionPopup.show(StrId::STR_CATALOG_OPTIONS, labels, 2, OptionPopup::NO_CURRENT_OPTION, [this](const int choice) {
+    if (choice == 0) {
+      editFolder();
+    } else {
+      chooseFormat();
+    }
+  });
+  optionPopup.setValues({folderText(), I18N.get(opdsFormatLabel(SETTINGS.opdsFilenameFormat))});
+  lock.unlock();
+  requestUpdate();
+}
+
+void OpdsServerListActivity::returnToOptions() {
+  if (!hasOptionsButton()) return;
+  paintUnderSheet();
+  openOptions();
 }
 
 void OpdsServerListActivity::showServerActions(const int index) {
@@ -298,7 +314,7 @@ void OpdsServerListActivity::confirmDelete(const int index) {
 void OpdsServerListActivity::buildScreen(UiScreen& screen) {
   if (hasOptionsButton()) {
     catalogScreenHeader(screen, renderer, headerTitle(),
-                        CatalogHeaderButton{fui::bitmapFromIcon(icon_settings_32), ACTION_OPTIONS});
+                        CatalogHeaderButton{fui::bitmapFromIcon(icon_header_more_32), ACTION_OPTIONS});
   }
   screen.setContentMarginFromScreen(safeAreaContentMargin(renderer));
 
@@ -307,7 +323,7 @@ void OpdsServerListActivity::buildScreen(UiScreen& screen) {
   // folder/format rows' live subtitle needs refreshing here (pointer
   // reassignment onto already-owned strings — no allocation).
   if (folderRow >= 0) {
-    rowItems_[folderRow].subtitle = SETTINGS.opdsDownloadFolder[0] ? SETTINGS.opdsDownloadFolder : tr(STR_OPDS_SD_ROOT);
+    rowItems_[folderRow].subtitle = folderText();
     rowItems_[formatRow].subtitle = I18N.get(opdsFormatLabel(SETTINGS.opdsFilenameFormat));
   }
 

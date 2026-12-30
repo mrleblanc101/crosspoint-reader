@@ -6,24 +6,24 @@
 #include "components/OptionPopup.h"
 
 /**
- * The configured OPDS servers, or how their downloads are saved.
+ * The configured OPDS servers and how their downloads are saved.
  *
  * Neo reaches all of it from Apps, Online Catalogs: choosing a server browses
- * it, holding one opens a sheet to edit or delete it, and the header's gear
- * opens the options. The other themes edit servers from Settings.
+ * it, holding one opens a sheet to edit or delete it, and three dots
+ * in the header open the sheet with the options. The other themes edit servers from Settings.
  */
 class OpdsServerListActivity final : public UiListActivity {
  public:
   enum class Mode : uint8_t {
     Settings,  // edit servers, plus the two options
     Picker,    // choosing a server opens it in the OPDS browser
-    Options,   // the two options only
   };
 
   explicit OpdsServerListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Mode mode = Mode::Settings);
 
   void onEnter() override;
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !optionPopup.blocksControlCenter(); }
 
  private:
   int listCount() const override { return static_cast<int>(rowItems_.size()); }
@@ -64,6 +64,8 @@ class OpdsServerListActivity final : public UiListActivity {
   void editFolder();
   void chooseFormat();
   void openOptions();
+  // Shows the options sheet again after one of its settings was edited.
+  void returnToOptions();
   void showServerActions(int index);
   void confirmDelete(int index);
 };

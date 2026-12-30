@@ -26,6 +26,7 @@ class TextSettingsActivity final : public UiTabListActivity {
 
   void onEnter() override;
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !optionPopup_.blocksControlCenter(); }
 
  private:
   // Row indices per tab. enum class (not plain enum) so a LayoutRow can't be

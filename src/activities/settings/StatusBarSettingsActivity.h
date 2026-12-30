@@ -15,6 +15,7 @@ class StatusBarSettingsActivity final : public UiListActivity {
 
   void onEnter() override;
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !optionPopup.blocksControlCenter(); }
 
  private:
   OptionPopup optionPopup;

@@ -23,5 +23,6 @@ class HomeButtonSettingsActivity final : public UiListActivity {
   void activateIndex(int index) override;
   bool handleCustomInput() override;
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !optionPopup.blocksControlCenter(); }
 };
 #endif

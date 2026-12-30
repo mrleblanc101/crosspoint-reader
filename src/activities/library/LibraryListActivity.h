@@ -73,6 +73,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // OptionPopup is a self-contained modal: it owns rendering (and the button
   // hints) whenever it is up.
   void render(RenderLock&& lock) override;
+  bool allowsControlCenter() const override { return !optionPopup.blocksControlCenter(); }
 
  private:
   // The screen's own actions, after the base's ACTION_ROW / ACTION_TAB.

@@ -16,6 +16,7 @@ class KOReaderSettingsActivity final : public UiListActivity {
   static constexpr int MENU_ITEMS = 13;
 
   void render(RenderLock&&) override;
+  bool allowsControlCenter() const override { return !optionPopup.blocksControlCenter(); }
 
  private:
   OptionPopup optionPopup;
