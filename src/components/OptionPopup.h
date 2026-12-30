@@ -267,7 +267,8 @@ class OptionPopup {
       const int index = firstOption + row;
       // The SDK centers button labels, so sheet rows draw their own.
       options[row].label = sheetRows ? nullptr : ownedStrings[index].c_str();
-      options[row].action = ACTION_OPTION;
+      // Sheet rows are wider than the SDK's buttons and register themselves.
+      options[row].action = sheetRows ? fui::NO_ACTION : ACTION_OPTION;
       options[row].value = index;
       options[row].state = index == shownSelection ? fui::StateFocused : fui::StateNormal;
     }
@@ -293,9 +294,15 @@ class OptionPopup {
     // Chrome guard first, options after: route() scans newest-first, so the
     // option buttons win inside the dialog and the guard absorbs the rest.
     frame.hit(dialogRect, ACTION_CHROME, 0, fui::InputTouch);
-    fui::optionDialog(frame, dialogRect, props);
+    const fui::Rect titleBand = fui::optionDialog(frame, dialogRect, props);
     if (sheet) drawSheetFrame(target, dialogRect);
-    if (sheetRows) drawSheetRows(target, dialogRect, props, visibleCount, shownSelection);
+    if (sheetRows) {
+      if (titleBand.height > 0) {
+        target.fill(fui::makeRect(titleBand.x, titleBand.y + SHEET_TITLE_RULE_GAP, titleBand.width, 1),
+                    theme.listSeparator);
+      }
+      drawSheetRows(frame, dialogRect, props, theme.listSeparator, visibleCount, shownSelection);
+    }
     if (!sheet && BoardConfig::hasTouch() && message.empty()) {
       drawCurrentMark(target, dialogRect, props, visibleCount, shownSelection);
     }
@@ -303,7 +310,8 @@ class OptionPopup {
       constexpr int16_t barWidth = 4;
       const int trackHeight = visibleCount * (props.buttonHeight + props.gap) - props.gap;
       const int trackY = dialogRect.bottom() - props.padding.bottom - trackHeight;
-      const int16_t barX = fui::clampI16(dialogRect.right() - props.padding.right / 2 - barWidth / 2);
+      const int barMargin = sheetRows ? SHEET_ROW_OUTSET : props.padding.right;
+      const int16_t barX = fui::clampI16(dialogRect.right() - barMargin / 2 - barWidth / 2);
       const int thumbHeight = std::max<int>(barWidth, trackHeight * visibleCount / count);
       const int thumbY = trackY + (trackHeight - thumbHeight) * firstOption / (count - visibleCount);
       target.fill({barX, fui::clampI16(trackY), barWidth, fui::clampI16(trackHeight)},
@@ -340,10 +348,13 @@ class OptionPopup {
   static constexpr freeink::ui::ActionId ACTION_OPTION = 1;
   static constexpr freeink::ui::ActionId ACTION_CHROME = 2;
 
-  static constexpr int16_t SHEET_SIDE_PADDING = 18;
+  static constexpr int16_t SHEET_SIDE_PADDING = 24;
   static constexpr int16_t SHEET_HANDLE_TOP = 18;
   static constexpr int16_t SHEET_CONTENT_TOP = 44;
-  static constexpr int16_t SHEET_ROW_PADDING = 14;
+  // A selected row's fill reaches this far past the text, which lines up with the title.
+  static constexpr int16_t SHEET_ROW_OUTSET = 12;
+  static constexpr int16_t SHEET_TITLE_RULE_GAP = 12;
+  static constexpr int16_t SHEET_TITLE_BAND = SHEET_TITLE_RULE_GAP + 1 + 8;
 
   static void applySheetStyle(freeink::ui::OptionDialogProps& props, const freeink::ui::ThemeTokens& theme,
                               const bool rows) {
@@ -352,20 +363,25 @@ class OptionPopup {
     // drawSheetFrame() rules the top edge only.
     props.styles.normal.borderWidth = 0;
     props.styles.normal.radius = 0;
-    if (props.title || props.headline) props.contentHeight = 8;  // air above the options
     props.titleText.align = fui::TextAlign::Left;
     props.headlineText.align = fui::TextAlign::Left;
     props.headlineText.bold = props.title == nullptr;
     props.messageText.align = fui::TextAlign::Left;
     props.buttonStyles = theme.button;
+    const bool hasTitle = props.title || props.headline;
     if (rows) {
+      // drawSheetRows() draws the rows, with a rule in place of a gap.
       props.buttonText.font = FONT_LIST_LABEL;
       props.buttonStyles.normal.borderWidth = 0;
+      props.buttonStyles.focused = props.buttonStyles.normal;
+      props.buttonHeight = fui::clampI16(props.buttonHeight + props.gap);
+      props.gap = 0;
+      if (hasTitle) props.contentHeight = SHEET_TITLE_BAND;
     } else {
       props.gap = 12;
+      if (hasTitle) props.contentHeight = 8;  // air above the options
+      props.buttonStyles.focused = props.buttonStyles.selected;
     }
-    props.buttonStyles.focused = props.buttonStyles.selected;
-    // drawSheetRows() draws the labels and would leave them black on a pressed black row.
     props.buttonStyles.active = props.buttonStyles.normal;
   }
 
@@ -402,19 +418,28 @@ class OptionPopup {
     target.bitmap(mark, fui::bitmapFromIcon(check), fui::BitmapMode::Center, ink);
   }
 
-  // Labels and the check mark, over the row backgrounds optionDialog drew.
-  void drawSheetRows(freeink::ui::DrawTarget& target, const freeink::ui::Rect rect,
-                     const freeink::ui::OptionDialogProps& props, const int visibleCount, const int selected) const {
+  // The sheet's choices, spaced and separated like a list's rows.
+  void drawSheetRows(freeink::ui::Frame<INTERACTION_CAPACITY>& frame, const freeink::ui::Rect rect,
+                     const freeink::ui::OptionDialogProps& props, const freeink::ui::Paint separator,
+                     const int visibleCount, const int selected) const {
     namespace fui = freeink::ui;
+    fui::DrawTarget& target = frame.target();
     const freeink::Icon& check = icon_check_24;
-    const int stride = props.buttonHeight + props.gap;
-    const int firstY = rect.bottom() - props.padding.bottom - (visibleCount * stride - props.gap);
+    const int firstY = rect.bottom() - props.padding.bottom - visibleCount * props.buttonHeight;
     for (int row = 0; row < visibleCount; ++row) {
       const int index = firstOption + row;
-      const fui::Paint ink = fui::Paint::solid(index == selected ? fui::Color::White : fui::Color::Black);
-      fui::Rect content = fui::makeRect(rect.x + props.padding.left + SHEET_ROW_PADDING, firstY + row * stride,
-                                        rect.width - props.padding.left - props.padding.right - SHEET_ROW_PADDING * 2,
-                                        props.buttonHeight);
+      const bool isSelected = index == selected;
+      const fui::Paint ink = fui::Paint::solid(isSelected ? fui::Color::White : fui::Color::Black);
+      fui::Rect content = fui::makeRect(rect.x + props.padding.left, firstY + row * props.buttonHeight,
+                                        rect.width - props.padding.left - props.padding.right, props.buttonHeight);
+      const fui::Rect bounds =
+          fui::makeRect(content.x - SHEET_ROW_OUTSET, content.y, content.width + SHEET_ROW_OUTSET * 2, content.height);
+      frame.hit(bounds, ACTION_OPTION, index, fui::InputTouch);
+      if (isSelected) {
+        target.fill(bounds, fui::Paint::solid(fui::Color::Black), props.buttonStyles.normal.radius);
+      } else if (row + 1 < visibleCount && index + 1 != selected) {
+        target.fill(fui::makeRect(content.x, content.bottom() - 1, content.width, 1), separator);
+      }
       if (index == currentOption) {
         target.bitmap(
             fui::makeRect(content.right() - check.w, content.y + (content.height - check.h) / 2, check.w, check.h),
