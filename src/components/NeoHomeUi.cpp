@@ -11,6 +11,7 @@
 #include "UiAppHelpers.h"
 #include "icons/homeIcons.h"
 #include "util/BookProgress.h"
+#include "util/FocusHighlight.h"
 
 namespace fui = freeink::ui;
 using neo_home::Menu;
@@ -46,8 +47,6 @@ void NeoHomeUi::begin(const neo_home::Spec& spec, const std::vector<RecentBook>&
   layoutSpec = spec;
   // Every list and grid shares one empty screen: a single slot to add a book.
   if (recent.empty()) layoutSpec.shelf = Shelf::Hero;
-  // Boards driven by touch need no cursor until a button is pressed.
-  focusVisible = !BoardConfig::hasTouch();
   slotBooks.fill(SLOT_UNSET);
   for (int i = 0; i < neo_home::MAX_BOOKS; ++i) {
     // A book removed from the recent ones can still have progress.
@@ -116,6 +115,7 @@ void NeoHomeUi::refreshCoverPaths() {
 void NeoHomeUi::screenFn(UiScreen& screen, void* user) { static_cast<NeoHomeUi*>(user)->draw(screen); }
 
 void NeoHomeUi::draw(UiScreen& screen) {
+  focusVisible = focus_highlight::visible();
   drawStatusBar();
   if (books->empty()) {
     drawEmpty(screen);

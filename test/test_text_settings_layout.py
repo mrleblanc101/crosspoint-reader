@@ -63,6 +63,7 @@ harness = r"""
 #include <components/themes/lyra/LyraTheme.h>
 #include <components/themes/neo/NeoTheme.h>
 #include <components/themes/roundedraff/RoundedRaffTheme.h>
+#include <util/FocusHighlight.h>
 #include <algorithm>
 #include <array>
 #include <atomic>

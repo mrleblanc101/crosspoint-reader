@@ -10,6 +10,7 @@
 #include "components/CatalogScreens.h"
 #include "components/UITheme.h"
 #include "components/icons/headerIcons.h"
+#include "util/FocusHighlight.h"
 
 namespace fui = freeink::ui;
 
@@ -54,12 +55,6 @@ bool TapZonesSettingsActivity::handleCustomInput() {
   return optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
 }
 
-void TapZonesSettingsActivity::navigateButtons() {
-  using Button = MappedInputManager::Button;
-  if (mappedInput.wasPressed(Button::NavNext) || mappedInput.wasPressed(Button::NavPrevious)) showSelection = true;
-  UiListActivity::navigateButtons();
-}
-
 void TapZonesSettingsActivity::showNeedMenuMessage() {
   const char* const ok[] = {I18N.get(StrId::STR_OK_BUTTON)};
   optionPopup.showMessage(I18N.get(StrId::STR_TAP_ZONES), I18N.get(StrId::STR_TAP_ZONES_NEED_MENU), ok, 1, 0,
@@ -99,6 +94,7 @@ void TapZonesSettingsActivity::buildScreen(UiScreen& screen) {
   margin.left = margin.right = static_cast<int16_t>(UITheme::getInstance().getMetrics().contentSidePadding);
   screen.setContentMarginFromScreen(margin);
 
+  const bool showSelection = focus_highlight::visible();
   for (int i = 0; i < tap_zones::CELL_COUNT; ++i) {
     tiles[i].label = I18N.get(ACTION_LABELS[std::min<int>(SETTINGS.tapZones[i], static_cast<int>(Action::Count) - 1)]);
     tiles[i].value = static_cast<int16_t>(i);

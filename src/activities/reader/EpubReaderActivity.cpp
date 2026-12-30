@@ -67,6 +67,7 @@
 #include "sync/SyncEngine.h"
 #include "util/BookmarkUtil.h"
 #include "util/ButtonNavigator.h"
+#include "util/FocusHighlight.h"
 #include "util/PluginEvents.h"
 #include "util/ScreenshotUtil.h"
 
@@ -3239,7 +3240,8 @@ void EpubReaderActivity::renderOverlay() {
   // The toolbar's tool pill is the button-navigation cursor: tap-first (same
   // convention as the panel lists), it only shows once a button has moved it.
   // Panels override below: there the pill marks the open panel on every board.
-  model.activeTool = (overlay == Overlay::Toolbar && !panelCursorShown) ? -1 : focusedTool;
+  const bool cursorVisible = panelCursorShown && focus_highlight::visible();
+  model.activeTool = (overlay == Overlay::Toolbar && !cursorVisible) ? -1 : focusedTool;
   // Strings the model points at live here until render() returns.
   std::string chapterTitle, pageInfo;
 
@@ -3264,7 +3266,7 @@ void EpubReaderActivity::renderOverlay() {
   }
   // Tap-first: the cursor is only drawn once a button has moved it, so a
   // tapped row does not stay inverted after its action.
-  model.selectedIndex = panelCursorShown ? panelIndex : -1;
+  model.selectedIndex = cursorVisible ? panelIndex : -1;
   if (overlay == Overlay::Contents) {
     model.panelTitle = tr(STR_TOOL_CONTENTS);
     model.itemCount = epub->getTocItemsCount();
@@ -3492,7 +3494,7 @@ void EpubReaderActivity::handleOverlayInput() {
   const auto pageList = [this, count, pageRows, &fastRedraw](int direction) {
     if (count <= 0) return;
     const bool moved = toolbarUi->nav().scrollBy(direction * pageRows, count);
-    if (panelCursorShown) {
+    if (panelCursorShown && focus_highlight::visible()) {
       panelIndex = std::clamp(panelIndex + direction * pageRows, 0, count - 1);
       fastRedraw();
       return;
