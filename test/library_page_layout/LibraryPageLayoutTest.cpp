@@ -24,7 +24,7 @@ TEST(LibraryPageLayout, MatchesTheDesignAt480x800) {
   EXPECT_EQ(list.slots, 6);
   expectRect(list.slot(0), 12, 164, 456, 80);
   expectRect(list.slot(5), 12, 164 + 5 * 84, 456, 80);
-  expectRect(list.cover(0), 22, 171, 44, 66);
+  expectRect(list.cover(0), 20, 171, 44, 66);
 
   const Layout small = compute(area(480, 800), View::Grid3x2);
   EXPECT_EQ(small.slots, 6);

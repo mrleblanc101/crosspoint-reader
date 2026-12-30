@@ -34,7 +34,8 @@ inline constexpr int MAX_BOOKS = 12;
 
 inline constexpr int ROW_HEIGHT = 80;
 inline constexpr int ROW_PITCH = 84;
-inline constexpr int ROW_SIDE = 12;  // screen edge to row
+inline constexpr int ROW_SIDE = 12;    // screen edge to row
+inline constexpr int ROW_PADDING = 8;  // row to cover: covers line up with the back arrow
 inline constexpr int ROW_COVER_WIDTH = 44;
 inline constexpr int ROW_COVER_HEIGHT = 66;
 
@@ -63,7 +64,7 @@ struct Layout {
   Rect cover(const int index) const {
     const Rect rect = slot(index);
     if (grid()) return rect;
-    return freeink::ui::makeRect(rect.x + 10, rect.y + (ROW_HEIGHT - ROW_COVER_HEIGHT) / 2, ROW_COVER_WIDTH,
+    return freeink::ui::makeRect(rect.x + ROW_PADDING, rect.y + (ROW_HEIGHT - ROW_COVER_HEIGHT) / 2, ROW_COVER_WIDTH,
                                  ROW_COVER_HEIGHT);
   }
   int captionHeight() const { return CAPTION_GAP + TITLE_HEIGHT + (authors ? AUTHOR_HEIGHT : 0); }

@@ -126,20 +126,21 @@ struct ThemeMetrics {
   int capsuleRadius;
 
   // Neo look. The defaults keep the other themes as they are.
-  bool accentFonts = false;      // screen titles in the title face, status text in the mono face
-  bool statusIcons = false;      // USB, Bluetooth and Wi-Fi marks left of a rounded battery
-  bool listCompactText = false;  // lists: labels one size down, values and subtitles two
-  bool listSeparators = false;   // dotted rule between rows
-  bool listChevrons = false;     // chevron on rows that open another screen
-  bool listSwitches = false;     // on/off rows show a switch instead of a checkbox
-  bool outlinedButtons = false;  // outlined at rest, solid ink when selected
-  bool optionSheet = false;      // option popups rise from the bottom edge
-  bool messagePages = false;     // messages and confirmations fill the screen: icon, heading, buttons
-  bool tabPills = false;         // equal pills over a full-width rule; the one in use is always solid
-  bool libraryCovers = false;    // the Library shows covers and progress, one page at a time
-  bool readerSheets = false;     // reader menu and panels are sheets over a darkened page; Contents has tabs
-  bool controlSheet = false;     // the control centre is a panel under the status bar, with named tiles
-  int pageFooterHeight = 0;      // bar with page chevrons under lists that overflow, 0 = scroll indicator
+  bool accentFonts = false;       // screen titles in the title face, status text in the mono face
+  bool statusIcons = false;       // USB, Bluetooth and Wi-Fi marks left of a rounded battery
+  bool listCompactText = false;   // lists: labels one size down, values and subtitles two
+  int listTouchSidePadding = -1;  // listSidePadding on touch boards, -1 = the same
+  bool listSeparators = false;    // dotted rule between rows
+  bool listChevrons = false;      // chevron on rows that open another screen
+  bool listSwitches = false;      // on/off rows show a switch instead of a checkbox
+  bool outlinedButtons = false;   // outlined at rest, solid ink when selected
+  bool optionSheet = false;       // option popups rise from the bottom edge
+  bool messagePages = false;      // messages and confirmations fill the screen: icon, heading, buttons
+  bool tabPills = false;          // equal pills over a full-width rule; the one in use is always solid
+  bool libraryCovers = false;     // the Library shows covers and progress, one page at a time
+  bool readerSheets = false;      // reader menu and panels are sheets over a darkened page; Contents has tabs
+  bool controlSheet = false;      // the control centre is a panel under the status bar, with named tiles
+  int pageFooterHeight = 0;       // bar with page chevrons under lists that overflow, 0 = scroll indicator
 };
 
 enum UIIcon {

@@ -107,7 +107,7 @@ void LibraryPage::drawRow(UiAppHost::UiScreen& screen, const int slot, const Inp
   if (selected) target.fill(row, INK, RADIUS);
   coverCache.paint(cover, slot, item.thumbPath, selected ? fui::Color::Black : fui::Color::White);
 
-  const int right = row.right() - PADDING;
+  const int right = row.right() - library_page::ROW_PADDING;
 
   const int left = cover.right() + PADDING;
   const int width = right - left;
