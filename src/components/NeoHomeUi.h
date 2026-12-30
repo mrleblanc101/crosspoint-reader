@@ -36,8 +36,7 @@ class NeoHomeUi final : public UiAppHost {
   bool update(int selection, int centreBook);
   int slotCount() const { return geometry.slots; }
   int bookInSlot(int slot) const { return slotBooks[slot]; }
-  // Exact height to generate a slot's thumbnail at: rescaling a dithered 1-bit
-  // image aliases badly.
+  // Height to generate a slot's thumbnail at.
   int thumbHeight(int slot) const;
   // Call after the thumbnails or cover paths of the books changed.
   void refreshCoverPaths();
@@ -48,7 +47,6 @@ class NeoHomeUi final : public UiAppHost {
   void draw(UiScreen& screen);
   void drawStatusBar() const;
   void drawCovers(UiScreen& screen);
-  void drawBadge(freeink::ui::DrawTarget& target, freeink::ui::Rect cover, int book) const;
   void drawCaption(freeink::ui::DrawTarget& target, freeink::ui::Rect cover, const RecentBook& book) const;
   void drawDetails(freeink::ui::DrawTarget& target, const RecentBook& book, int progress) const;
   void drawProgress(freeink::ui::DrawTarget& target, freeink::ui::Rect rect, int progress) const;

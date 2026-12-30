@@ -7,13 +7,14 @@
 
 #include "MappedInputManager.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
 #include "util/FocusHighlight.h"
 
 namespace fui = freeink::ui;
 
 namespace {
 constexpr int16_t TOUCH_TAB_BAR_HEIGHT = 50;
-}
+}  // namespace
 
 UiTabListActivity::UiTabListActivity(const char* name, GfxRenderer& renderer, MappedInputManager& mappedInput,
                                      const bool wantsTouchLongPress)
@@ -98,6 +99,9 @@ void UiTabListActivity::syncTabListViewport(UiScreen& screen, fui::ListProps& pr
 
 void UiTabListActivity::buildTabBar(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
+  // ThemeMetrics::tabPills: 4 above the 40 px pills, 9 below, then the rule.
+  constexpr int16_t PILL_TAB_BAR_HEIGHT = 54;
+  constexpr int16_t PILL_SIDE_PADDING = 14;
 
   // Tabs. The selected pill dims to a dither when the selection is down in
   // the list (the legacy focused/unfocused tab distinction).
@@ -124,7 +128,13 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   // body-size labels; zero horizontal contentInset disables the tabBar's
   // label-width shrink.
   const bool tabsFocused = ringPos() == 0 && focus_highlight::visible();
-  if (metrics.tabPillFullSlot) {
+  if (metrics.tabPills) {
+    tabProps.text.font = FONT_LIST_LABEL;
+    tabProps.tabInset = fui::Insets{4, 4, 9, 4};
+    tabProps.contentInset = fui::Insets{0, 0, 0, 0};
+    tabProps.indicatorSize = 12;
+    tabProps.indicatorGap = 8;
+  } else if (metrics.tabPillFullSlot) {
     tabProps.text = screen.theme().bodyText;
     tabProps.tabInset = fui::Insets{4, 4, 7, 4};
     tabProps.contentInset = fui::Insets{2, 0, 2, 0};
@@ -140,9 +150,11 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   const int16_t tabLineHeight = screen.target().lineHeight(tabProps.text.font);
   const int16_t preferredTabHeight =
       mappedInput.hasTouch() ? TOUCH_TAB_BAR_HEIGHT : static_cast<int16_t>(metrics.tabBarHeight);
-  const int16_t tabBand = preferredTabHeight > tabLineHeight + 10 ? preferredTabHeight : tabLineHeight + 10;
+  const int16_t tabBand = metrics.tabPills                          ? PILL_TAB_BAR_HEIGHT
+                          : preferredTabHeight > tabLineHeight + 10 ? preferredTabHeight
+                                                                    : tabLineHeight + 10;
 
-  if (tabPillMaxPad > 0) {
+  if (tabPillMaxPad > 0 && !metrics.tabPills) {
     // Cap each pill at its label plus this padding: the equal-width slots (and
     // so the tab positions) stay exactly where they were, only the pill stops
     // stretching across the whole slot. The SDK shrinks the pill to content
@@ -160,7 +172,11 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
   fui::StyleSet tabStyles;
   tabStyles.explicitlySet = true;
   tabStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
-  if (tabsFocused) {
+  if (metrics.tabPills) {
+    tabStyles.selected.background = fui::Paint::solid(fui::Color::Black);
+    tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
+    tabStyles.selected.radius = 20;
+  } else if (tabsFocused) {
     tabStyles.selected.background = fui::Paint::solid(fui::Color::Black);
     tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
     tabStyles.selected.radius = screen.theme().listRowRadius;
@@ -189,18 +205,29 @@ void UiTabListActivity::buildTabBar(UiScreen& screen) {
                           contentTabRect.height};
   // Focused band wash is the Lyra treatment; legacy RoundedRaff keeps the
   // band plain in both states.
-  if (tabsFocused && !metrics.tabPillFullSlot) {
+  if (tabsFocused && !metrics.tabPillFullSlot && !metrics.tabPills) {
     screen.target().fill(tabRect, fui::Paint::dither(fui::Color::LightGray));
   }
   // Leave space on both sides of the tab labels and selection highlights.
   // Draw the line below the tabs across the full background width.
   const auto divider = static_cast<int16_t>(std::max(1, metrics.headerUnderlineSize));
-  const auto side = static_cast<int16_t>(metrics.contentSidePadding);
+  const auto side = metrics.tabPills ? PILL_SIDE_PADDING : static_cast<int16_t>(metrics.contentSidePadding);
   const fui::Rect slotsRect{static_cast<int16_t>(contentTabRect.x + side), tabRect.y,
                             static_cast<int16_t>(contentTabRect.width - 2 * side),
                             static_cast<int16_t>(tabRect.height - divider)};
   tabProps.divider = false;
   fui::tabBar(screen.frame(), slotsRect, tabProps);
+  if (tabsFocused && metrics.tabPills) {
+    // A ring just outside the solid pill.
+    constexpr int OUTSET = 3;
+    const int slotWidth = slotsRect.width / count;
+    const fui::Rect pill =
+        fui::makeRect(slotsRect.x + activeTab() * slotWidth, slotsRect.y, slotWidth, slotsRect.height)
+            .inset(tabProps.tabInset);
+    screen.target().stroke(
+        fui::makeRect(pill.x - OUTSET, pill.y - OUTSET, pill.width + 2 * OUTSET, pill.height + 2 * OUTSET),
+        fui::Paint::solid(fui::Color::Black), 2, 20 + OUTSET);
+  }
   screen.target().fill(fui::Rect{tabRect.x, static_cast<int16_t>(tabRect.bottom() - divider), tabRect.width, divider},
                        fui::Paint::solid(fui::Color::Black));
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));

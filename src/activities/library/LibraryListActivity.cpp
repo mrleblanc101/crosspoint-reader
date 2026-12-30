@@ -12,16 +12,20 @@
 #include <Utf8.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "activities/ActivityManager.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/CatalogScreens.h"
+#include "components/PageFooter.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
 #include "components/icons/search32.h"
 #include "fontIds.h"
@@ -92,6 +96,11 @@ void LibraryListActivity::onEnter() {
   app.on(ACTION_SEARCH, &LibraryListActivity::searchActionTrampoline, this);
   app.on(ACTION_REBUILD, &LibraryListActivity::rebuildActionTrampoline, this);
   app.on(ACTION_BACK, &LibraryListActivity::backActionTrampoline, this);
+  app.on(ACTION_VIEW, &LibraryListActivity::viewActionTrampoline, this);
+  if (UITheme::getInstance().getMetrics().libraryCovers) {
+    page = makeUniqueNoThrow<LibraryPage>(renderer);
+    if (!page) LOG_ERR("LIB", "OOM: cover page; using the plain list");
+  }
 
   // Recent is backed by the resident store. Prune before opening the index so
   // its persistence write never overlaps the long-lived index reader.
@@ -218,26 +227,31 @@ void LibraryListActivity::refreshOverlap() {
     overlapRows[overlapCount++] = row;
   }
   std::sort(overlapRows, overlapRows + overlapCount);
+  booksChanged = true;
 }
 
 void LibraryListActivity::openSelectedBook() {
   std::string path;
-  if (selectedEntry() < pinnedCount()) {
-    const RecentBook* book = storeBook(selectedEntry());
-    if (!book) return;
-    path = book->path;
-  } else {
-    if (!index.isOpen()) return;
-    const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(selectedEntry())));
-    if (ordinal == 0xFFFF) return;
-
-    library::ClixRecord record{};
-    if (!index.readRecord(ordinal, record) || !index.readPath(record, path)) {
-      LOG_ERR("LIB", "cannot resolve path for row %d", selectedEntry());
-      return;
-    }
-  }
+  if (!pathFor(selectedEntry(), path)) return;
   openBookByPath(path);
+}
+
+// File of one entry. False when the store or the index cannot name it.
+bool LibraryListActivity::pathFor(const int entry, std::string& path) {
+  if (entry < pinnedCount()) {
+    const RecentBook* book = storeBook(entry);
+    if (!book) return false;
+    path = book->path;
+    return true;
+  }
+  if (!index.isOpen()) return false;
+  const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(entry)));
+  library::ClixRecord record{};
+  if (ordinal == 0xFFFF || !index.readRecord(ordinal, record) || !index.readPath(record, path)) {
+    LOG_ERR("LIB", "cannot resolve path for row %d", entry);
+    return false;
+  }
+  return true;
 }
 
 // Shared by row activation and the options menu: the reader screen this opens
@@ -261,12 +275,13 @@ void LibraryListActivity::activateIndex(const int index) {
 // Row long-press prompts delete wherever grouping does not own the gesture:
 // an active search is already a flat list the reader narrowed down on purpose
 // ("find it, hold it, delete it"). Unfiltered Title/Author lists keep
-// collapse-to-groups. The Recent shelf always opens the row options menu.
+// collapse-to-groups. The Recent shelf always opens the row options menu, and so
+// does every shelf with covers.
 bool LibraryListActivity::deleteEligible() const { return !groupsCollapsed && (!query.empty() || !groupable()); }
 
 void LibraryListActivity::onRowLongPress(const int index) {
-  if (isRecentSort(sortOrder)) {
-    showRecentBookOptions(index);
+  if (isRecentSort(sortOrder) || (page && !groupsCollapsed)) {
+    showBookOptions(index);
   } else if (deleteEligible()) {
     promptDeleteBook(index);
   } else if (!groupsCollapsed && groupable()) {
@@ -276,62 +291,64 @@ void LibraryListActivity::onRowLongPress(const int index) {
   }
 }
 
-// Recent-shelf long-press menu (button hold and touch long-press). The first
-// rows may come from RecentBooksStore; the rest are index rows sorted by
+// Long-press menu (button hold and touch long-press). On the Recent shelf the
+// first rows may come from RecentBooksStore; the rest are index rows sorted by
 // modification time. Only store rows can be removed from recents.
-void LibraryListActivity::showRecentBookOptions(const int entry) {
+void LibraryListActivity::showBookOptions(const int entry) {
   if (entry < 0 || entry >= listCount()) return;
 
   std::string path;
   std::string title;
-  const bool isStoreRow = entry < pinnedCount();
-  if (isStoreRow) {
-    const RecentBook* book = storeBook(entry);
-    if (!book) return;
-    path = book->path;
-    title = book->title;
-  } else {
-    if (!index.isOpen()) return;
-    const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(entry)));
-    library::ClixRecord record{};
-    std::string author;
-    if (ordinal == 0xFFFF || !index.readRecord(ordinal, record) || !index.readPath(record, path) ||
-        !rowTextFor(entry, title, author)) {
-      LOG_ERR("LIB", "cannot resolve Recent row %d", entry);
-      return;
-    }
+  std::string author;
+  if (!pathFor(entry, path) || !rowTextFor(entry, title, author)) return;
+
+  enum class Choice : uint8_t { Open, RemoveRecent, Delete, Rebuild, Groups };
+  std::array<Choice, 5> choices{};
+  std::array<const char*, 5> labels{};
+  std::array<const freeink::Icon*, 5> icons{};
+  int count = 0;
+  const auto add = [&](const Choice choice, const char* label, const freeink::Icon& icon) {
+    choices[count] = choice;
+    labels[count] = label;
+    icons[count++] = &icon;
+  };
+  add(Choice::Open, tr(STR_OPEN), icon_library_open_26);
+  if (entry < pinnedCount()) add(Choice::RemoveRecent, tr(STR_REMOVE_FROM_RECENTS), icon_library_recent_26);
+  add(Choice::Delete, tr(STR_DELETE), icon_library_delete_26);
+  add(Choice::Rebuild, tr(STR_LIBRARY_REBUILD), icon_library_refresh_26);
+  // Themes without this menu on the sorted tabs open the groups on the hold itself.
+  if (page && query.empty() && groupable()) {
+    add(Choice::Groups, isAuthorSort(sortOrder) ? tr(STR_LIBRARY_BROWSE_AUTHORS) : tr(STR_LIBRARY_BROWSE_LETTERS),
+        icon_library_list_26);
   }
 
-  const char* STORE_OPTIONS[] = {tr(STR_OPEN), tr(STR_REMOVE_FROM_RECENTS), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
-  const char* INDEX_OPTIONS[] = {tr(STR_OPEN), tr(STR_DELETE), tr(STR_LIBRARY_REBUILD)};
   app.clearTapFlash();
-  optionPopup.show(tr(STR_LIBRARY), title.c_str(), isStoreRow ? STORE_OPTIONS : INDEX_OPTIONS, isStoreRow ? 4 : 3,
-                   OptionPopup::NO_CURRENT_OPTION, [this, path, title, isStoreRow](const int choice) {
-                     swallowHeldReleases();
-                     switch (choice) {
-                       case 0:
-                         openBookByPath(path);
-                         break;
-                       case 1:
-                         if (isStoreRow) {
-                           promptRemoveRecentBook(path, title);
-                         } else {
-                           promptDeleteBookByPath(path, title);
-                         }
-                         break;
-                       case 2:
-                         if (isStoreRow)
-                           promptDeleteBookByPath(path, title);
-                         else
-                           promptRebuildIndex();
-                         break;
-                       case 3:
-                         if (isStoreRow) promptRebuildIndex();
-                         break;
-                       default:
-                         break;
-                     }
-                   });
+  const auto onChoice = [this, path, title, entry, choices](const int index) {
+    swallowHeldReleases();
+    switch (choices[index]) {
+      case Choice::Open:
+        openBookByPath(path);
+        break;
+      case Choice::RemoveRecent:
+        promptRemoveRecentBook(path, title);
+        break;
+      case Choice::Delete:
+        promptDeleteBookByPath(path, title);
+        break;
+      case Choice::Rebuild:
+        promptRebuildIndex();
+        break;
+      case Choice::Groups:
+        collapseGroups(entry);
+        break;
+    }
+  };
+  if (page) {
+    optionPopup.show(title.c_str(), author.c_str(), labels.data(), count, OptionPopup::NO_CURRENT_OPTION, onChoice);
+    optionPopup.setIcons(icons.data());
+  } else {
+    optionPopup.show(tr(STR_LIBRARY), title.c_str(), labels.data(), count, OptionPopup::NO_CURRENT_OPTION, onChoice);
+  }
   requestUpdate();
 }
 
@@ -405,15 +422,8 @@ void LibraryListActivity::promptRemoveRecentBook(const std::string& path, const 
 
 void LibraryListActivity::promptDeleteBook(const int entry) {
   if (!index.isOpen() || entry < 0 || entry >= bookRowCount()) return;
-  const uint16_t ordinal = index.ordinalForRow(sortOrder, static_cast<uint16_t>(rowFor(entry)));
-  if (ordinal == 0xFFFF) return;
-
   std::string path;
-  library::ClixRecord record{};
-  if (!index.readRecord(ordinal, record) || !index.readPath(record, path)) {
-    LOG_ERR("LIB", "cannot resolve path for row %d", entry);
-    return;
-  }
+  if (!pathFor(entry, path)) return;
   std::string title;
   std::string author;
   rowTextFor(entry, title, author);
@@ -503,6 +513,8 @@ void LibraryListActivity::selectTab(const int index, const bool toggleIfActive) 
 #endif
   if (index < 0 || index >= TAB_SLOTS) return;
   if (toggleIfActive && index == activeTab()) descendingTabs ^= static_cast<uint8_t>(1u << index);
+  // Keeps a cover pass from painting the half-changed list.
+  RenderLock lock(*this);
   sortOrder = orderForTab(index, descendingTabs);
   // The filter and the overlap rows hold positions in the old order, so they
   // must be rebuilt.
@@ -514,6 +526,7 @@ void LibraryListActivity::selectTab(const int index, const bool toggleIfActive) 
   auto& nav = activeNav();
   nav.selected = 0;
   nav.top = 0;
+  booksChanged = true;
   requestUpdate();
 }
 
@@ -652,6 +665,7 @@ void LibraryListActivity::applyFilter() {
   filtered.reset();
   filteredCount = 0;
   filterFailed = false;
+  booksChanged = true;
   // The header shows the active query in place of the screen title, so the
   // reader can see what narrowed the list without reopening the keyboard.
   headerSearchTitle = query.empty() ? std::string() : "“" + query + "”";
@@ -689,6 +703,7 @@ void LibraryListActivity::applyFilter() {
   }
   filtered = std::move(matches);
   filteredCount = matchCount;
+  booksChanged = true;
 }
 
 // Staged back-out, shared by the Back button and the header's back arrow:
@@ -697,6 +712,7 @@ void LibraryListActivity::applyFilter() {
 void LibraryListActivity::handleBackAction() {
   auto& nav = activeNav();
   if (!query.empty()) {
+    RenderLock lock(*this);
     query.clear();
     applyFilter();
     nav.selected = 0;
@@ -724,6 +740,25 @@ void LibraryListActivity::backActionTrampoline(const fui::ActionEvent&, void* us
 
 void LibraryListActivity::rebuildActionTrampoline(const fui::ActionEvent&, void* user) {
   static_cast<LibraryListActivity*>(user)->promptRebuildIndex();
+}
+
+void LibraryListActivity::viewActionTrampoline(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<LibraryListActivity*>(user);
+  using namespace library_page;
+  self->app.clearTapFlash();
+  const auto stored =
+      static_cast<uint8_t>(event.value == 0 ? SETTINGS.libraryView & ~STORED_LIST : SETTINGS.libraryView | STORED_LIST);
+  if (stored == SETTINGS.libraryView) return;
+#if FREEINK_CAP_TOUCH
+  self->closeSwipeDelete();
+#endif
+  SETTINGS.libraryView = stored;
+  SETTINGS.saveToFile();
+  self->requestUpdate();
+}
+
+library_page::View LibraryListActivity::view() const {
+  return UITheme::supportsCoverGrid() ? library_page::viewFrom(SETTINGS.libraryView) : library_page::View::List;
 }
 
 // Title and author for one entry, read straight from the index. Only ever
@@ -759,6 +794,7 @@ bool LibraryListActivity::rowTextFor(const int entry, std::string& title, std::s
 
 bool LibraryListActivity::handleCustomInput() {
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  requestCoverPass();
 
   if (lockNextConfirmRelease && mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     lockNextConfirmRelease = false;
@@ -783,8 +819,8 @@ bool LibraryListActivity::handleButtons() {
   if (mappedInput.wasLongPressed(MappedInputManager::Button::Confirm, LONG_PRESS_MS)) {
     if (tabsFocused()) {
       if (!degraded) toggleSortDirection();
-    } else if (isRecentSort(sortOrder)) {
-      showRecentBookOptions(selectedEntry());
+    } else if (isRecentSort(sortOrder) || (page && !groupsCollapsed)) {
+      showBookOptions(selectedEntry());
     } else if (deleteEligible()) {
       if (count > 0) promptDeleteBook(selectedEntry());
     } else if (!groupsCollapsed && groupable()) {
@@ -945,6 +981,78 @@ void LibraryListActivity::buildRows(UiScreen& screen) {
 #endif
 }
 
+void LibraryListActivity::buildBookPage(UiScreen& screen) {
+  const fui::Rect footer =
+      screen.takeBottom(static_cast<int16_t>(UITheme::getInstance().getMetrics().pageFooterHeight));
+  const bool layoutChanged = page->layOut(screen.body(), view());
+  const int slots = page->slots();
+  const int count = listCount();
+
+  // ListNav keeps the selection and applies swipes; one unit is one book here.
+  auto& nav = activeNav();
+  fui::ListProps props = makeListProps();
+  nav.syncToProps(fui::makeRect(0, 0, 1, 2 * slots), 1, 1, count, props, 1);
+  const bool follow = nav.followPending && props.selectedIndex >= 0;
+  const int top = library_page::pageTop(follow ? props.selectedIndex / slots * slots : nav.top, count, slots);
+  nav.drawnCount = count;
+  nav.onListRendered(static_cast<uint16_t>(top), slots, true);
+
+  if (booksChanged.exchange(false) || layoutChanged || top != pageFirst) loadPageBooks(top);
+
+#if FREEINK_CAP_TOUCH
+  configureSwipeDelete(screen, props);
+#endif
+  page->draw(screen, {ACTION_ROW, top, focus_highlight::visible() ? props.selectedIndex : -1, props.reveal});
+  drawPageFooter(screen.target(), footer, top / slots + 1, library_page::pageCount(count, slots));
+  registerPageTaps(screen, footer);
+}
+
+void LibraryListActivity::loadPageBooks(const int top) {
+  page->clear();
+  pageFirst = top;
+  nextCover = 0;
+  const auto& recents = RECENT_BOOKS.getBooks();
+  const int end = std::min(listCount(), top + page->slots());
+  for (int entry = top; entry < end; ++entry) {
+    LibraryPage::Book book;
+    // A book that cannot be read keeps its place, so entries and slots match.
+    pathFor(entry, book.path);
+    rowTextFor(entry, book.title, book.author);
+    book.opened = std::any_of(recents.begin(), recents.end(),
+                              [&book](const RecentBook& recent) { return recent.path == book.path; });
+    page->add(std::move(book));
+  }
+}
+
+void LibraryListActivity::requestCoverPass() {
+  if (!coversPending || RenderLock::peek() || activityManager.updateRequestCount() != paintedRequest) return;
+  coverPassRequested = true;
+  activityManager.requestUpdate();
+}
+
+void LibraryListActivity::renderCoverPass() {
+  // New covers show in a few steps, because one can take a second to make.
+  constexpr unsigned long REPAINT_MS = 1500;
+  paintedRequest = activityManager.updateRequestCount();
+  while (nextCover < page->slots() && !page->isCoverMissing(nextCover)) ++nextCover;
+  if (nextCover < page->slots()) {
+    page->makeCover(nextCover++);
+    coversUnshown = true;
+  }
+  const bool done = nextCover >= page->slots();
+  coversPending = !done;
+  // A newer request paints the whole screen anyway, and so does another screen.
+  if (activityManager.updateRequestCount() != paintedRequest || activityManager.isScreenChangePending()) return;
+  if (!coversUnshown) return;
+  if (!done && millis() - lastPaintMs < REPAINT_MS) return;
+  renderer.clearScreen();
+  renderUi();
+  drawFooter();
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  coversUnshown = false;
+  lastPaintMs = millis();
+}
+
 void LibraryListActivity::formatInitialHeading(uint32_t initial, std::string& out) {
   out.clear();
   if (initial == 0) {
@@ -972,7 +1080,15 @@ void LibraryListActivity::buildHeader(UiScreen& screen) {
     // Button boards reach rebuild through the row options menu.
     if (mappedInput.hasTouch()) rebuild = {fui::bitmapFromIcon(icon_refresh_cw_32), ACTION_REBUILD};
   }
-  catalogScreenHeader(screen, renderer, headerTitle(), search, rebuild, ACTION_BACK);
+  CatalogHeaderSwitch views;
+  const bool switchable = page && mappedInput.hasTouch() && UITheme::supportsCoverGrid() && !groupsCollapsed;
+  if (switchable) {
+    views.icons[0] = fui::bitmapFromIcon(icon_library_grid_22);
+    views.icons[1] = fui::bitmapFromIcon(icon_library_list_22);
+    views.action = ACTION_VIEW;
+    views.current = view() == library_page::View::List ? 1 : 0;
+  }
+  catalogScreenHeader(screen, renderer, headerTitle(), search, rebuild, ACTION_BACK, switchable ? &views : nullptr);
 }
 
 void LibraryListActivity::buildScreen(UiScreen& screen) {
@@ -980,7 +1096,7 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
   // The position readout owns the line above the hints; rows must not overlap
   // it.
   constexpr int READOUT_GAP = 4;  // the list's fold sits just above the readout's line box
-  const int16_t readoutReserved = static_cast<int16_t>(renderer.getLineHeight(SMALL_FONT_ID) + READOUT_GAP);
+  const int16_t readoutReserved = page ? 0 : static_cast<int16_t>(renderer.getLineHeight(SMALL_FONT_ID) + READOUT_GAP);
   const Rect area = UITheme::getContentArea(renderer);
   const auto bottomInset = static_cast<int16_t>(renderer.getScreenHeight() - area.y - area.height);
   buildHeader(screen);
@@ -1001,7 +1117,11 @@ void LibraryListActivity::buildScreen(UiScreen& screen) {
     screen.centeredText(message);
     return;
   }
-  buildRows(screen);
+  if (page && !groupsCollapsed) {
+    buildBookPage(screen);
+  } else {
+    buildRows(screen);
+  }
 }
 
 // "12/69 books" at the bottom right: which book is selected, out of how many.
@@ -1057,19 +1177,37 @@ void LibraryListActivity::drawHoldHelp() const {
 // OptionPopup is a self-contained modal: it owns the whole frame (hints
 // included) whenever it is up, mirroring the FileBrowser pattern.
 void LibraryListActivity::render(RenderLock&& lock) {
+  const bool coverPass = coverPassRequested.exchange(false);
   if (optionPopup.processRender(renderer, mappedInput)) return;
+  const uint32_t visit = activityManager.visit();
+  // One request more than the frame has: the pass's own.
+  const uint32_t request = activityManager.updateRequestCount();
+  if (coverPass && coversPending && request == paintedRequest + 1 && visit == paintedVisit) {
+    renderCoverPass();
+    return;
+  }
+  paintedRequest = request;
+  paintedVisit = visit;
   UiTabListActivity::render(std::move(lock));
+  coversUnshown = false;
+  lastPaintMs = millis();
+  coversPending = page && !groupsCollapsed && bookRowCount() > 0 && nextCover < page->slots();
 }
 
 void LibraryListActivity::drawFooter() {
-  drawPositionReadout();
-  drawHoldHelp();
+  if (!page) {
+    drawPositionReadout();
+    drawHoldHelp();
+  }
 
   const bool backGoesHome = tabsFocused() && !groupsCollapsed && query.empty();
   const char* backLabel = backGoesHome ? tr(STR_HOME) : tr(STR_BACK);
   const char* confirmLabel = groupsCollapsed ? tr(STR_SELECT) : tr(STR_OPEN);
   const bool canSearch = tabsFocused() && !degraded;
-  const auto labels = mappedInput.mapLabels(backLabel, tabsFocused() ? tr(STR_TOGGLE) : confirmLabel,
-                                            canSearch ? tr(STR_SEARCH) : tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+  const bool grid = page && !groupsCollapsed && view() != library_page::View::List;
+  const char* previousLabel = grid ? tr(STR_DIR_LEFT) : tr(STR_DIR_UP);
+  const auto labels =
+      mappedInput.mapLabels(backLabel, tabsFocused() ? tr(STR_TOGGLE) : confirmLabel,
+                            canSearch ? tr(STR_SEARCH) : previousLabel, grid ? tr(STR_DIR_RIGHT) : tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }

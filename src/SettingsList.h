@@ -318,6 +318,9 @@ inline bool isHiddenOnDevice(const SettingInfo& s) {
     // Only Neo has a choice of Home layouts.
     case StrId::STR_HOME_LAYOUT:
       return SETTINGS.uiTheme != CrossPointSettings::NEO;
+    // Only Neo has cover grids in the Library, and they need PSRAM.
+    case StrId::STR_LIBRARY_VIEW:
+      return SETTINGS.uiTheme != CrossPointSettings::NEO || !UITheme::supportsCoverGrid();
     case StrId::STR_NIGHT_MODE:
       return slideSwitchOwns(CrossPointSettings::SLIDE_SWITCH_NIGHT_MODE);
 #if FREEINK_CAP_TOUCH

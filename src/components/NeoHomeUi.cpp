@@ -5,7 +5,6 @@
 #include <I18n.h>
 
 #include <algorithm>
-#include <cstdio>
 
 #include "UITheme.h"
 #include "UiAppHelpers.h"
@@ -97,11 +96,7 @@ bool NeoHomeUi::update(const int selection, const int centreBook) {
   return changed;
 }
 
-int NeoHomeUi::thumbHeight(const int slot) const {
-  // Seven percent over the slot, so the usual 5:8 cover still fills its 2:3
-  // width; the rest is cropped at the top and bottom.
-  return geometry.covers[slot].height * 107 / 100;
-}
+int NeoHomeUi::thumbHeight(const int slot) const { return HomeCoverCache::thumbHeight(geometry.covers[slot].height); }
 
 void NeoHomeUi::refreshCoverPaths() {
   coverCache.invalidate();
@@ -149,7 +144,11 @@ void NeoHomeUi::drawCovers(UiScreen& screen) {
       touch.height += neo_home::CAPTION_GAP + neo_home::CAPTION_TITLE_HEIGHT;
     }
     // Hero and carousel print the percentage below the cover instead.
-    if (geometry.details.width == 0) drawBadge(target, cover, book);
+    if (geometry.details.width == 0) {
+      char buffer[8];
+      const char* label = coverProgressLabel(progress[book], book < openedCount, buffer);
+      if (label) drawCoverBadge(target, cover, label);
+    }
     if (focusVisible && selected == book) drawFocus(target, cover);
     screen.frame().hit(touch, SELECT, static_cast<int16_t>(book), fui::InputTouch);
   }
@@ -162,26 +161,6 @@ void NeoHomeUi::drawFocus(fui::DrawTarget& target, const fui::Rect rect) const {
   constexpr int OUTSET = GAP + WIDTH;
   target.stroke(fui::makeRect(rect.x - OUTSET, rect.y - OUTSET, rect.width + 2 * OUTSET, rect.height + 2 * OUTSET), INK,
                 WIDTH, RADIUS + OUTSET);
-}
-
-void NeoHomeUi::drawBadge(fui::DrawTarget& target, const fui::Rect cover, const int book) const {
-  char percent[8];
-  const char* text = nullptr;
-  if (progress[book] >= 0) {
-    snprintf(percent, sizeof(percent), "%d%%", progress[book]);
-    text = percent;
-  } else if (book >= openedCount) {
-    text = tr(STR_HOME_NEW_BOOK);
-  }
-  if (!text) return;
-  constexpr int HEIGHT = 20;
-  constexpr int PADDING = 5;
-  auto style = textStyle(FONT_LIST_DETAIL);
-  style.color = fui::Color::White;
-  const int width = std::min<int>(target.measureText(style.font, text, style).width + 2 * PADDING, cover.width);
-  const fui::Rect badge = fui::makeRect(cover.right() - width, cover.y, width, HEIGHT);
-  target.fill(badge, INK, RADIUS, fui::CornerTopRight);
-  target.text(badge, text, style);
 }
 
 void NeoHomeUi::drawCaption(fui::DrawTarget& target, const fui::Rect cover, const RecentBook& book) const {
@@ -211,15 +190,9 @@ void NeoHomeUi::drawDetails(fui::DrawTarget& target, const RecentBook& book, con
               textStyle(FONT_LIST_DETAIL, align));
   y += neo_home::AUTHOR_HEIGHT + (beside ? 12 : 4);
 
-  char percent[8];
-  const char* text = "";
-  if (bookProgress >= 0) {
-    snprintf(percent, sizeof(percent), "%d%%", bookProgress);
-    text = percent;
-  } else if (openedCount <= slotBooks[0]) {
-    text = tr(STR_HOME_NEW_BOOK);
-  }
-  target.text(fui::makeRect(left, y, width, neo_home::PERCENT_HEIGHT), text,
+  char buffer[8];
+  const char* label = coverProgressLabel(bookProgress, slotBooks[0] < openedCount, buffer);
+  target.text(fui::makeRect(left, y, width, neo_home::PERCENT_HEIGHT), label ? label : "",
               textStyle(fui::GfxRendererTarget::FONT_TITLE, align));
   y += neo_home::PERCENT_HEIGHT + 10;
   if (bookProgress >= 0) {

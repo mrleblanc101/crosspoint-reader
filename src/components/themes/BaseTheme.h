@@ -133,6 +133,8 @@ struct ThemeMetrics {
   bool outlinedButtons = false;  // outlined at rest, solid ink when selected
   bool optionSheet = false;      // option popups rise from the bottom edge
   bool messagePages = false;     // messages and confirmations fill the screen: icon, heading, buttons
+  bool tabPills = false;         // equal pills over a full-width rule; the one in use is always solid
+  bool libraryCovers = false;    // the Library shows covers and progress, one page at a time
   int pageFooterHeight = 0;      // bar with page chevrons under lists that overflow, 0 = scroll indicator
 };
 

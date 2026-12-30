@@ -16,13 +16,22 @@ struct CatalogHeaderButton {
   freeink::ui::ActionId action = freeink::ui::NO_ACTION;
 };
 
+// Two views side by side in one outlined pill, left of the icon buttons; the one
+// in use is filled. A tap on either half sends its value, 0 or 1.
+struct CatalogHeaderSwitch {
+  freeink::ui::BitmapRef icons[2]{};
+  freeink::ui::ActionId action = freeink::ui::NO_ACTION;
+  int current = 0;
+};
+
 // Draw the unified themed header (status band, title, rule, and a back button
 // on touch boards) and reserve the button-hint band below the content.
 // `adjacent` sits to the left of `trailing` and needs it. The back button acts
 // as Button::Back unless backAction names an action the screen handles itself.
 void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const char* title,
                          const CatalogHeaderButton& trailing = {}, const CatalogHeaderButton& adjacent = {},
-                         freeink::ui::ActionId backAction = freeink::ui::NO_ACTION);
+                         freeink::ui::ActionId backAction = freeink::ui::NO_ACTION,
+                         const CatalogHeaderSwitch* viewSwitch = nullptr);
 
 // One line of a centered message block; bold marks a heading line.
 struct CatalogLine {

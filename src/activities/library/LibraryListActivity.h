@@ -2,6 +2,7 @@
 
 #include <LibraryIndexFile.h>
 
+#include <atomic>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -9,6 +10,7 @@
 
 #include "RecentBooksStore.h"
 #include "activities/UiTabListActivity.h"
+#include "components/LibraryPage.h"
 #include "components/OptionPopup.h"
 
 // One Library screen: every indexed book on the card shown by recency, title,
@@ -24,6 +26,10 @@
 // strip, 1..N = the books), which is what brings touch to rows and tabs. Titles
 // wrap to two lines and are ellipsized beyond that; only rows with a long
 // title grow taller.
+//
+// Themes with ThemeMetrics::libraryCovers show the books through LibraryPage
+// instead: whole pages of covers, and holding any book opens the options menu.
+// Letter and author groups stay a plain list there too.
 //
 // Only the visible window of rows is materialized per render (strings and
 // ListItems for at most one page). The ordinary shelf therefore keeps one page
@@ -43,7 +49,9 @@ class LibraryListActivity final : public UiTabListActivity {
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;
 #if FREEINK_CAP_TOUCH
-  bool canSwipeDelete(int index) const override { return !groupsCollapsed && index >= 0 && index < listCount(); }
+  bool canSwipeDelete(int index) const override {
+    return !groupsCollapsed && index >= 0 && index < listCount() && (!page || view() == library_page::View::List);
+  }
   void swipeDelete(int index) override;
 #endif
   int tabCount() const override;
@@ -58,8 +66,9 @@ class LibraryListActivity final : public UiTabListActivity {
   // The FreeInkUI header owns both the title and search touch target.
   void drawChrome() override {}
   void drawFooter() override;
-  // Headings and wrapped titles make pages uneven; the position readout stays exact.
-  bool usesPageFooter() const override { return false; }
+  // Headings and wrapped titles make pages uneven; the position readout stays
+  // exact. Rows of a cover theme's group list are all one height.
+  bool usesPageFooter() const override { return page != nullptr; }
   // OptionPopup is a self-contained modal: it owns rendering (and the button
   // hints) whenever it is up.
   void render(RenderLock&& lock) override;
@@ -69,6 +78,7 @@ class LibraryListActivity final : public UiTabListActivity {
   static constexpr freeink::ui::ActionId ACTION_SEARCH = ACTION_TAB_USER;
   static constexpr freeink::ui::ActionId ACTION_REBUILD = ACTION_SEARCH + 1;
   static constexpr freeink::ui::ActionId ACTION_BACK = ACTION_REBUILD + 1;
+  static constexpr freeink::ui::ActionId ACTION_VIEW = ACTION_BACK + 1;
 
   // Walk the card and write a fresh index. Blocking, with a popup: at ~70 books
   // it is well under a second, and it only runs when the index is missing or the
@@ -82,8 +92,9 @@ class LibraryListActivity final : public UiTabListActivity {
   void openBookByPath(const std::string& path);
   void promptRebuildIndex();
   void resetAfterRebuild();
-  // Recent-row long-press menu: open / remove from recents / delete / rebuild.
-  void showRecentBookOptions(int entry);
+  // Long-press menu: open / remove from recents / delete / rebuild, and groups
+  // on cover themes, which open it on every tab instead of the Recent one only.
+  void showBookOptions(int entry);
   void promptRemoveRecentBook(const std::string& path, const std::string& title);
   // Long-press delete owns the gesture where grouping does not apply: the
   // Recent sort, degraded lists, and any active search result.
@@ -104,6 +115,7 @@ class LibraryListActivity final : public UiTabListActivity {
   static void searchActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
   static void rebuildActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
   static void backActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
+  static void viewActionTrampoline(const freeink::ui::ActionEvent& event, void* user);
 
   // Data
   void applyFilter();
@@ -112,6 +124,7 @@ class LibraryListActivity final : public UiTabListActivity {
   // fileName, when asked for, is the on-card name the row's icon derives from
   // (the display title may come from metadata and carry no extension).
   bool rowTextFor(int entry, std::string& title, std::string& author, std::string* fileName = nullptr);
+  bool pathFor(int entry, std::string& path);
   uint32_t titleInitialFor(int entry);
   bool buildGroupStarts();
   int groupForBook(int bookEntry) const;
@@ -121,6 +134,15 @@ class LibraryListActivity final : public UiTabListActivity {
   void buildHeader(UiScreen& screen);
   // Materializes ListItems and their strings for the visible window only.
   void buildRows(UiScreen& screen);
+  // Cover themes: one page of LibraryPage books and its footer.
+  library_page::View view() const;
+  void buildBookPage(UiScreen& screen);
+  void loadPageBooks(int top);
+  // Covers are made after the page is on the panel, one per render pass, so
+  // that nothing waits long for the render lock. The main loop asks for each
+  // pass while the render task is idle.
+  void requestCoverPass();
+  void renderCoverPass();
   static void formatInitialHeading(uint32_t initial, std::string& out);
   void formatAuthorHeading(const std::string& author, std::string& out) const;
   void drawPositionReadout() const;
@@ -145,6 +167,22 @@ class LibraryListActivity final : public UiTabListActivity {
   void resolvePinned();
   // Direction-space translation of the matched rows. Call on sort toggles.
   void refreshOverlap();
+
+  // Null on themes without Library covers.
+  std::unique_ptr<LibraryPage> page;
+  // First entry on `page`. The books are read again after booksChanged.
+  int pageFirst = -1;
+  std::atomic<bool> booksChanged{true};
+  // First slot whose cover was not looked at yet.
+  int nextCover = 0;
+  bool coversUnshown = false;
+  unsigned long lastPaintMs = 0;
+  // A cover pass only adds to the frame it follows: no other repaint request
+  // since, and the same screen visit.
+  uint32_t paintedRequest = 0;
+  uint32_t paintedVisit = 0;
+  std::atomic<bool> coversPending{false};
+  std::atomic<bool> coverPassRequested{false};
 
   library::LibraryIndexFile index;
   int activeTabIndex = 0;

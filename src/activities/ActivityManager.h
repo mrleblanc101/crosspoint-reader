@@ -56,7 +56,8 @@ class ActivityManager {
   // Pending activity to be launched on next loop iteration
   std::unique_ptr<Activity> pendingActivity;
   enum class PendingAction { None, Push, Pop, Replace, ReplaceForSleep };
-  PendingAction pendingAction = PendingAction::None;
+  // The render task reads it, to skip work for a screen that is going away.
+  std::atomic<PendingAction> pendingAction{PendingAction::None};
 
   // Task to render and display the activity
   TaskHandle_t renderTaskHandle = nullptr;
@@ -74,6 +75,7 @@ class ActivityManager {
   // Whether to trigger a render after the current loop()
   // This variable must only be set by the main loop, to avoid race conditions
   std::atomic<bool> requestedUpdate{false};
+  std::atomic<uint32_t> updateRequests{0};
 
   // Counts screen changes, so the Bluetooth page turner can tell one visit of a book from the next.
   // Written by the main loop under RenderLock; the render task captures it under that lock.
@@ -149,6 +151,9 @@ class ActivityManager {
   // Home is in front and has painted a frame of its own (not one left from the screen before).
   bool isForegroundHomeShown() const;
   uint32_t visit() const { return screenVisit; }
+  // Goes up with every repaint request, whoever makes it.
+  uint32_t updateRequestCount() const { return updateRequests; }
+  bool isScreenChangePending() const { return pendingAction != PendingAction::None; }
   bool remoteTurn(bool forward, bool chapter);
   // A remote button mapped to the reader menu (true) or to a new clipping (false).
   bool remoteShortcut(bool readerMenu);

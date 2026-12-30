@@ -156,6 +156,7 @@ struct TextSettingsActivity : UiTabListActivity {
   bool usesPageFooter() const { return true; }
   void applyListTheme(UiScreen&, fui::ListProps&) const;
   void reservePageFooter(UiScreen&, fui::ListProps&);
+  void registerPageTaps(UiScreen&, fui::Rect);
   void drawReservedPageFooter(UiScreen&);
   void syncListViewport(UiScreen&, fui::ListProps&, int);
   void syncTabListViewport(UiScreen& screen, fui::ListProps& props) {

@@ -4,6 +4,7 @@
 #include <string_view>
 
 #include "SettingLabels.h"
+#include "components/LibraryPageLayout.h"
 #include "components/NeoHomeLayout.h"
 
 namespace {
@@ -192,6 +193,17 @@ SettingInfo buildHomeLayoutSetting() {
       [](const uint8_t layout) { SETTINGS.homeLayout = layout; }, "homeLayout", StrId::STR_CAT_DISPLAY);
 }
 
+// In the order of library_page::View.
+SettingInfo buildLibraryViewSetting() {
+  return SettingInfo::DynamicEnum(
+      StrId::STR_LIBRARY_VIEW, {StrId::STR_HOME_GRID_3X2, StrId::STR_HOME_GRID_2X2, StrId::STR_MENU_STYLE_LIST},
+      [] { return static_cast<uint8_t>(library_page::viewFrom(SETTINGS.libraryView)); },
+      [](const uint8_t view) {
+        SETTINGS.libraryView = library_page::withView(SETTINGS.libraryView, static_cast<library_page::View>(view));
+      },
+      "libraryView", StrId::STR_CAT_SYSTEM);
+}
+
 constexpr SettingDef SETTINGS_TABLE[] = {
     // --- Display ---
     choice(StrId::STR_SLEEP_SCREEN, &S::sleepScreen, SLEEP_SCREEN_VALUES, "sleepScreen", StrId::STR_CAT_DISPLAY),
@@ -330,6 +342,7 @@ constexpr SettingDef SETTINGS_TABLE[] = {
           StrId::STR_CAT_SYSTEM),
     toggle(StrId::STR_SHOW_HIDDEN_FILES, &S::showHiddenFiles, "showHiddenFiles", StrId::STR_CAT_SYSTEM),
     toggle(StrId::STR_SHOW_FILE_EXTENSIONS, &S::showFileExtensions, "showFileExtensions", StrId::STR_CAT_SYSTEM),
+    built(buildLibraryViewSetting),
     toggle(StrId::STR_LIBRARY_USE_METADATA, &S::libraryUseMetadata, "libraryUseMetadata", StrId::STR_CAT_SYSTEM),
     toggle(StrId::STR_LIBRARY_RECENT_OPENED_ONLY, &S::libraryRecentOpenedOnly, "libraryRecentOpenedOnly",
            StrId::STR_CAT_SYSTEM),

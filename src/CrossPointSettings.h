@@ -344,6 +344,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // UITheme::homeLayout().
   static constexpr uint8_t HOME_LAYOUT_UNSET = 0xFF;
   uint8_t homeLayout = HOME_LAYOUT_UNSET;
+  // Library view of the Neo theme: library_page::STORED_* bits. Boards without
+  // PSRAM always show the list.
+  uint8_t libraryView = 0;
   // Sunlight fading compensation
   uint8_t fadingFix = 0;
   // The fading fix compensates the X4/X3 grayscale waveforms; other boards never get it.

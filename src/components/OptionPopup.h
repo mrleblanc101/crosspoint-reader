@@ -250,6 +250,10 @@ class OptionPopup {
     const bool sheet = metrics.optionSheet;
     const bool sheetRows = sheet && message.empty() && !prompt;
     if (sheet) applySheetStyle(props, theme, sheetRows);
+    if (sheet && !icons.empty()) {
+      props.headlineText.font = FONT_LIST_DETAIL;
+      props.headlineText.maxLines = 1;
+    }
 
     // Fixed fraction of the screen, clamped by the theme's side margins. A
     // button label has one line and is cut off when it is too wide.
@@ -341,6 +345,12 @@ class OptionPopup {
   void styleAsPage(const MessageIcon icon) {
     styleAsPrompt();
     pageIcon = icon;
+  }
+  // Call after show() for a sheet of actions: an icon in front of each option,
+  // and the subject line in the small font below the title. The array holds one
+  // static icon per option. Themes without sheets ignore it.
+  void setIcons(const freeink::Icon* const* optionIcons) {
+    icons.assign(optionIcons, optionIcons + ownedStrings.size());
   }
   bool isActive() const { return active; }
   const char* optionLabel(int index) const { return ownedStrings[index].c_str(); }
@@ -477,6 +487,14 @@ class OptionPopup {
             fui::bitmapFromIcon(check), fui::BitmapMode::Center, ink);
         content.width = fui::clampI16(content.width - check.w - 8);
       }
+      if (!icons.empty()) {
+        constexpr int ICON_GAP = 16;
+        const freeink::Icon& icon = *icons[index];
+        target.bitmap(fui::makeRect(content.x, content.y + (content.height - icon.h) / 2, icon.w, icon.h),
+                      fui::bitmapFromIcon(icon), fui::BitmapMode::Center, ink);
+        content.x = fui::clampI16(content.x + icon.w + ICON_GAP);
+        content.width = fui::clampI16(content.width - icon.w - ICON_GAP);
+      }
       fui::TextStyle style = fui::textStyleWithForeground(props.buttonText, ink);
       style.align = fui::TextAlign::Left;
       target.text(content, ownedStrings[index].c_str(), style);
@@ -502,6 +520,7 @@ class OptionPopup {
     message.clear();
     prompt = false;
     pageIcon = MessageIcon::None;
+    icons.clear();
     uiReady = false;
     active = count > 0;
   }
@@ -511,6 +530,7 @@ class OptionPopup {
   std::string headline;
   std::string message;
   std::vector<std::string> ownedStrings;
+  std::vector<const freeink::Icon*> icons;
   std::atomic<int> selectedIndex{0};
   int currentOption = NO_CURRENT_OPTION;
   bool prompt = false;

@@ -1,7 +1,6 @@
 #include "HomeActivity.h"
 
 #include <Bitmap.h>
-#include <CoverToBmpConverter.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -11,7 +10,6 @@
 #include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
 #include <Memory.h>
-#include <Txt.h>
 #include <Utf8.h>
 #include <Xtc.h>
 
@@ -28,6 +26,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/BookProgress.h"
+#include "util/BookThumbnail.h"
 #include "util/FocusHighlight.h"
 
 int HomeActivity::getMenuItemCount() const {
@@ -107,97 +106,19 @@ void HomeActivity::fillFromLibrary(const size_t maxBooks, const bool buildIndex)
   }
 }
 
-// Books whose cover could not be made this boot; not tried again on every
-// return to Home.
-static std::vector<std::string> gridCoverFailures;
-
-static bool gridCoverFailed(const std::string& path) {
-  return std::find(gridCoverFailures.begin(), gridCoverFailures.end(), path) != gridCoverFailures.end();
-}
-
 void HomeActivity::resolveGridCoverPaths() {
   for (auto& book : recentBooks) {
-    if (gridCoverFailed(book.path)) {
-      book.coverBmpPath.clear();
-      continue;
-    }
-    if (!book.coverBmpPath.empty()) continue;
-    // Constructors only derive cache paths; no metadata parsing or image generation.
-    // Keep these large objects off the task stack and release each before the next book.
-    if (FsHelpers::hasReflowableBookExtension(book.path)) {
-      auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-      if (!epub) {
-        LOG_ERR("HOME", "OOM: EPUB thumbnail path");
-        continue;
-      }
-      book.coverBmpPath = epub->getThumbBmpPath();
-    } else if (FsHelpers::hasXtcExtension(book.path)) {
-      auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-      if (!xtc) {
-        LOG_ERR("HOME", "OOM: XTC thumbnail path");
-        continue;
-      }
-      book.coverBmpPath = xtc->getThumbBmpPath();
-    }
+    if (book.coverBmpPath.empty()) book.coverBmpPath = book_thumbnail::pathTemplate(book.path);
   }
 }
 
 void HomeActivity::loadGridCover(RecentBook& book, int height, bool& showingLoading, Rect& popupRect) {
-  if (gridCoverFailed(book.path)) {
-    book.coverBmpPath.clear();
-    return;
-  }
-  if (!book.coverBmpPath.empty() && Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, height).c_str()))
-    return;
-
-  const auto showLoadingOnce = [&] {
+  book_thumbnail::make(book.path, book.coverBmpPath, height, [&] {
     if (showingLoading) return;
     showingLoading = true;
     popupRect = GUI.drawPopup(renderer, tr(STR_LOADING_POPUP));
     GUI.fillPopupProgress(renderer, popupRect, 0);
-  };
-
-  // Only one parser lives at a time; EPUB/XTC objects exceed the stack budget.
-  if (FsHelpers::hasReflowableBookExtension(book.path)) {
-    auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
-    if (!epub) {
-      LOG_ERR("HOME", "OOM: cover EPUB");
-      return;
-    }
-    book.coverBmpPath = epub->getThumbBmpPath();
-    const auto thumbPath = epub->getThumbBmpPath(UITheme::coverThumbPixels(height));
-    if (Storage.exists(thumbPath.c_str())) return;
-
-    const bool isTextBook = Txt::isTxtOrMd(book.path);
-    const auto companionCover = isTextBook ? Txt::findCompanionCoverImage(book.path) : std::string();
-    if (isTextBook && companionCover.empty()) {
-      gridCoverFailures.push_back(book.path);
-      book.coverBmpPath.clear();
-      return;
-    }
-
-    showLoadingOnce();
-    if (isTextBook) {
-      epub->setupCacheDir();
-      if (CoverToBmpConverter::coverFileToBmpFile(companionCover, thumbPath, UITheme::coverThumbPixels(height))) return;
-    } else if (epub->generateThumbBmpFromSource(UITheme::coverThumbPixels(height))) {
-      return;
-    }
-  } else if (FsHelpers::hasXtcExtension(book.path)) {
-    auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-    if (!xtc) {
-      LOG_ERR("HOME", "OOM: cover XTC");
-      return;
-    }
-    book.coverBmpPath = xtc->getThumbBmpPath();
-    if (Storage.exists(xtc->getThumbBmpPath(UITheme::coverThumbPixels(height)).c_str())) return;
-    if (xtc->load()) {
-      showLoadingOnce();
-      if (xtc->generateThumbBmp(UITheme::coverThumbPixels(height))) return;
-    }
-  }
-  gridCoverFailures.push_back(book.path);
-  book.coverBmpPath.clear();
+  });
 }
 
 bool HomeActivity::loadRecentCovers(int coverHeight) {
@@ -657,9 +578,7 @@ bool HomeActivity::isNeoCoverMissing(const int slot) const {
   const int index = neoUi->bookInSlot(slot);
   if (index < 0) return false;
   const RecentBook& book = recentBooks[index];
-  if (gridCoverFailed(book.path)) return false;
-  return book.coverBmpPath.empty() ||
-         !Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, neoUi->thumbHeight(slot)).c_str());
+  return book_thumbnail::missing(book.path, book.coverBmpPath, neoUi->thumbHeight(slot));
 }
 
 void HomeActivity::renderNeoHome() {

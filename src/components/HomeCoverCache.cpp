@@ -4,12 +4,16 @@
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
+#include <I18n.h>
 #include <Logging.h>
 
 #include <algorithm>
+#include <cstdio>
 
 #include "UITheme.h"
+#include "UiAppHelpers.h"
 #include "icons/homeIcons.h"
+#include "icons/libraryIcons.h"
 
 namespace fui = freeink::ui;
 
@@ -50,6 +54,7 @@ namespace {
 // either way.
 constexpr int ART_SHIFT = 3;
 constexpr int PLAIN_RADIUS = 8;
+constexpr int SMALL_RADIUS = 4;
 }  // namespace
 
 bool HomeCoverCache::paintArt(fui::Rect rect, const std::string& path) {
@@ -76,18 +81,32 @@ void HomeCoverCache::paintBound(fui::Rect rect, const bool hasArt) {
   renderer.fillRectDither(artLeft + 3, rect.y, 2, rect.height, Color::LightGray);
 }
 
-void HomeCoverCache::paintPlain(fui::Rect rect, const bool hasArt) {
+void HomeCoverCache::paintPlain(fui::Rect rect, const bool hasArt, const fui::Color surround) {
+  const bool small = style == Style::Small;
+  const int radius = small ? SMALL_RADIUS : PLAIN_RADIUS;
   if (!hasArt) {
-    const fui::BitmapRef icon = fui::bitmapFromIcon(icon_home_book_38);
+    const fui::BitmapRef icon = fui::bitmapFromIcon(small ? icon_library_book_22 : icon_home_book_38);
     fui::GfxRendererTarget(renderer).bitmap(rect, icon, fui::BitmapMode::Center);
-  } else {
-    renderer.maskRoundedRectOutsideCorners(rect.x, rect.y, rect.width, rect.height, PLAIN_RADIUS);
   }
+  const Color corners = surround == fui::Color::White ? Color::White : Color::Black;
+  renderer.maskRoundedRectOutsideCorners(rect.x, rect.y, rect.width, rect.height, radius, corners);
   // A thin edge keeps a white cover apart from the page.
-  renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, hasArt ? 1 : 2, PLAIN_RADIUS, true);
+  renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, hasArt ? 1 : 2, radius, true);
 }
 
-bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path) {
+void HomeCoverCache::setStyle(const Style value) {
+  if (style == value) return;
+  style = value;
+  invalidate();
+}
+
+bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path, const fui::Color surround) {
+  if (style == Style::Small) {
+    // Bitmaps only add ink, so a selected row needs its white back first.
+    renderer.fillRect(rect.x, rect.y, rect.width, rect.height, false);
+    paintPlain(rect, paintArt(rect, path), surround);
+    return true;
+  }
   if (index >= cachedCovers.size()) return false;
   auto& cached = cachedCovers[index];
   uint8_t* const cacheData = coverCache.get();
@@ -99,7 +118,7 @@ bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path
   cached.valid = false;
   const bool hasArt = paintArt(rect, path);
   if (style == Style::Plain) {
-    paintPlain(rect, hasArt);
+    paintPlain(rect, hasArt, surround);
   } else {
     paintBound(rect, hasArt);
   }
@@ -117,4 +136,25 @@ bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path
     }
   }
   return true;  // The cover slot is painted, including fallback art.
+}
+
+const char* coverProgressLabel(const int progress, const bool opened, char (&buffer)[8]) {
+  if (progress >= 0) {
+    snprintf(buffer, sizeof(buffer), "%d%%", progress);
+    return buffer;
+  }
+  return opened ? nullptr : tr(STR_HOME_NEW_BOOK);
+}
+
+void drawCoverBadge(fui::DrawTarget& target, const fui::Rect cover, const char* label) {
+  constexpr int HEIGHT = 20;
+  constexpr int PADDING = 5;
+  fui::TextStyle style;
+  style.font = FONT_LIST_DETAIL;
+  style.align = fui::TextAlign::Center;
+  style.color = fui::Color::White;
+  const int width = std::min<int>(target.measureText(style.font, label, style).width + 2 * PADDING, cover.width);
+  const fui::Rect badge = fui::makeRect(cover.right() - width, cover.y, width, HEIGHT);
+  target.fill(badge, fui::Paint::solid(fui::Color::Black), PLAIN_RADIUS, fui::CornerTopRight);
+  target.text(badge, label, style);
 }

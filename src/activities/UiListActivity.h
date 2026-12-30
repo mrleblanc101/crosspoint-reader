@@ -56,6 +56,8 @@ class UiListActivity : public Activity, protected UiAppHost {
   void configureSwipeDelete(UiScreen& screen, freeink::ui::ListProps& props);
   void closeSwipeDelete();
 #endif
+  // Taps on the halves of a page footer: previous page, next page.
+  void registerPageTaps(UiScreen& screen, freeink::ui::Rect footer);
   // The selection/viewport state the loop, sync, and row dispatch operate on.
   // Default is the single `nav` member; UiTabListActivity redirects it to the
   // active tab's per-tab state.

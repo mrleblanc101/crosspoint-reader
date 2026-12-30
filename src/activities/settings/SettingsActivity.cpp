@@ -87,7 +87,7 @@ SettingsSection sectionFor(const SettingInfo& setting) {
       return filesOptionsInHeader() ? SettingsSection::End : SettingsSection::Library;
     }
   }
-  if (setting.valuePtr == &CrossPointSettings::libraryUseMetadata ||
+  if (setting.nameId == StrId::STR_LIBRARY_VIEW || setting.valuePtr == &CrossPointSettings::libraryUseMetadata ||
       setting.valuePtr == &CrossPointSettings::libraryRecentOpenedOnly ||
       setting.valuePtr == &CrossPointSettings::removeReadBooksFromRecents ||
       setting.valuePtr == &CrossPointSettings::moveFinishedToReadFolder) {

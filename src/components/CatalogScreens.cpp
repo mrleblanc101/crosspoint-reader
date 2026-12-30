@@ -14,9 +14,36 @@
 
 namespace fui = freeink::ui;
 
+namespace {
+constexpr int SWITCH_HALF_WIDTH = 42;
+constexpr int SWITCH_HEIGHT = 36;
+
+void drawHeaderSwitch(UiAppHost::UiScreen& screen, const int right, const int centerY,
+                      const CatalogHeaderSwitch& props) {
+  constexpr int RADIUS = SWITCH_HEIGHT / 2;
+  constexpr int TOUCH_HEIGHT = 48;
+  auto& target = screen.target();
+  const auto ink = fui::Paint::solid(fui::Color::Black);
+  const int left = right - 2 * SWITCH_HALF_WIDTH;
+  for (int i = 0; i < 2; ++i) {
+    const bool on = i == props.current;
+    const fui::Rect half =
+        fui::makeRect(left + i * SWITCH_HALF_WIDTH, centerY - SWITCH_HEIGHT / 2, SWITCH_HALF_WIDTH, SWITCH_HEIGHT);
+    if (on) {
+      target.fill(half, ink, RADIUS,
+                  i == 0 ? fui::CornerTopLeft | fui::CornerBottomLeft : fui::CornerTopRight | fui::CornerBottomRight);
+    }
+    target.bitmap(half, props.icons[i], fui::BitmapMode::Center, on ? fui::Paint::solid(fui::Color::White) : ink);
+    screen.frame().hit(fui::makeRect(half.x, centerY - TOUCH_HEIGHT / 2, half.width, TOUCH_HEIGHT), props.action,
+                       static_cast<int16_t>(i), fui::InputTouch);
+  }
+  target.stroke(fui::makeRect(left, centerY - SWITCH_HEIGHT / 2, 2 * SWITCH_HALF_WIDTH, SWITCH_HEIGHT), ink, 2, RADIUS);
+}
+}  // namespace
+
 void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& renderer, const char* title,
                          const CatalogHeaderButton& trailing, const CatalogHeaderButton& adjacent,
-                         const fui::ActionId backAction) {
+                         const fui::ActionId backAction, const CatalogHeaderSwitch* viewSwitch) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& theme = screen.theme();
   fui::HeaderProps header;
@@ -62,7 +89,15 @@ void catalogScreenHeader(UiAppHost::UiScreen& screen, const GfxRenderer& rendere
   header.trailingStyles = fui::plainStyles(fui::Paint::solid(fui::Color::Black));
   header.sidePadding = theme.headerSidePadding;
   header.minTouchSize = theme.minTouchSize;
+  if (viewSwitch) header.rightReserve = 2 * SWITCH_HALF_WIDTH + 8;
   fui::header(screen.frame(), band, header);
+  if (viewSwitch) {
+    // Where fui::header() puts the leftmost of its trailing buttons.
+    int right = band.right() - 12;
+    if (trailing.icon) right -= header.trailingSize;
+    if (adjacent.icon) right -= header.trailingSize + 4;
+    drawHeaderSwitch(screen, right - 4, band.y + 4 + header.actionOffsetY + header.trailingSize / 2, *viewSwitch);
+  }
   BaseTheme::drawStatusIcons(screen.target(), band, header);
   screen.setContentMarginFromScreen(UiAppHost::fullWidthContentMargin());
 }

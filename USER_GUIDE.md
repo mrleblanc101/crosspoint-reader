@@ -160,6 +160,14 @@ On a button-only device:
 
 On a touch device, tap tabs, books, and the Search icon directly. Tap the active tab again to reverse its sort direction. Swipe up or down to scroll. Long-press a book in the Recent view to open its options. Long-press a book in a Title or Author view to collapse to the group list, then tap a group to expand it. Swipe a row sideways to reveal a delete button. Tap the refresh icon in the header to rebuild the index.
 
+The Neo theme shows covers and reading progress in the Library, one page at a time. Books are sorted, without letter or author headings:
+
+- On touch devices with extra memory, the switch in the header changes between a cover grid and a list with small covers. **Settings → Library → Library View** chooses between a grid of six books, a grid of four, and the list. The X3 and X4 always show the list.
+- **NEW** marks a book without saved progress that is not among your recent books. Covers that were never shown before appear a moment after the page.
+- Hold a book (hold **Confirm** on button devices) on any tab, or in search results, to open its options. This replaces the hold actions above. On the Title and Author tabs, without a search, the options also include **Browse by Letter** or **Browse by Author**, which opens the group list.
+- Swiping a book sideways to delete it works in the list. In a grid, hold the book and choose **Delete**.
+- Swipe up or down, or tap the arrows at the bottom, to change pages.
+
 The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Refresh Library** from a Recent book's options, or tap the refresh icon on a touch device. **Settings → Library → Refresh Library** does the same from any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.
 
 ### 3.5 File Transfer Screen
@@ -231,6 +239,7 @@ The Neo theme has seven groups: **General**, **Appearance**, **Sleep**, **Reader
 - **Appearance** is Display without the sleep settings.
 - **Sleep** contains Time to Auto-Sleep, the sleep screen settings, Quick Resume on Auto-Sleep, and Restore Light on Wake (where available).
 - **Refresh Frequency** is under Reader, and **Clear Reading Cache** is under Library.
+- **Library** also contains **Library View** on devices with extra memory.
 - **Manage Fonts** is in **Home → Apps → Manage → Fonts**.
 - **Show Hidden Files** and **Show File Extensions** open from the gear at the top right of Files. On devices without a touchscreen they are under Library.
 
@@ -413,6 +422,8 @@ Older settings carry over when you update: your old tap page-turn choices become
 - **Clear Reading Cache** (**Settings → Reader**, or **Library** in the Neo theme): Clear the internal SD card cache.
 
 - **Use book metadata**: Read the title and author stored inside each book when the Library index is rebuilt. When disabled or unavailable, the Library uses the filename.
+
+- **Library View** (Neo theme, devices with extra memory): Choose **Grid, 6 books** (default), **Grid, 4 books**, or **List**.
 
 - **Refresh Library** (**Settings → Library**): Rescan the SD card for books while preserving the arrival history of books already in the index.
 

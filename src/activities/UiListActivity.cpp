@@ -266,8 +266,12 @@ void UiListActivity::reservePageFooter(UiScreen& screen, fui::ListProps& props) 
   pageFooter = screen.takeBottom(height);
   props.scrollIndicator = false;
   props.partialTrailingRow = false;
+  registerPageTaps(screen, pageFooter);
+}
+
+void UiListActivity::registerPageTaps(UiScreen& screen, const fui::Rect footer) {
   if (!mappedInput.hasTouch()) return;
-  fui::Rect half = pageFooter;
+  fui::Rect half = footer;
   half.width = static_cast<int16_t>(half.width / 2);
   screen.frame().hit(half, ACTION_PAGE, -1, fui::InputTouch);
   half.x = static_cast<int16_t>(half.x + half.width);
