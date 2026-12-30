@@ -119,7 +119,9 @@ void ReaderContentsListActivity::buildTabs(UiScreen& screen) {
       constexpr int GAP = 4;
       const int top = slot.y + (slot.height - icon.h - GAP - TAB_LABEL_HEIGHT) / 2;
       drawIcon(target, icon, slot.x + (width - icon.w) / 2, top + icon.h / 2, ink);
-      target.text(fui::makeRect(slot.x + 6, top + icon.h + GAP, width - 12, TAB_LABEL_HEIGHT), label, style);
+      // Off the filled tab a long name may use the empty edge of the tabs beside it.
+      const int edge = active ? 6 : -4;
+      target.text(fui::makeRect(slot.x + edge, top + icon.h + GAP, width - 2 * edge, TAB_LABEL_HEIGHT), label, style);
     }
     screen.frame().hit(slot, ACTION_CONTENTS_TAB, static_cast<int16_t>(i), fui::InputTouch);
   }
@@ -152,8 +154,8 @@ void ReaderContentsListActivity::buildCards(UiScreen& screen, const int textLine
 
   const fui::Rect area = screen.body();
   for (int i = top; i < std::min(count, top + slots); ++i) {
-    const fui::Rect rect = fui::makeRect(area.x + CARD_SIDE, area.y + (i - top) * (height + CARD_GAP),
-                                         area.width - 2 * CARD_SIDE, height);
+    const fui::Rect rect =
+        fui::makeRect(area.x + CARD_SIDE, area.y + (i - top) * (height + CARD_GAP), area.width - 2 * CARD_SIDE, height);
     Card card;
     describeCard(i, card);
     drawCard(target, rect, card, focus_highlight::visible() && i == selected);
@@ -174,8 +176,7 @@ void ReaderContentsListActivity::drawCard(fui::DrawTarget& target, const fui::Re
   } else {
     target.stroke(rect, black, 2, CARD_RADIUS);
   }
-  const fui::Rect inner =
-      rect.inset(fui::Insets{CARD_PADDING_Y, CARD_PADDING_X, CARD_PADDING_Y, CARD_PADDING_X});
+  const fui::Rect inner = rect.inset(fui::Insets{CARD_PADDING_Y, CARD_PADDING_X, CARD_PADDING_Y, CARD_PADDING_X});
   constexpr int GAP = 10;
   int left = inner.x;
   int right = inner.right();
@@ -235,7 +236,7 @@ void ReaderContentsListActivity::drawFooter() {
     UiListActivity::drawFooter();
     return;
   }
-  const auto labels = mappedInput.mapLabels(tr(STR_BACK), listCount() > 0 ? tr(STR_SELECT) : "", tr(STR_DIR_LEFT),
-                                            tr(STR_DIR_RIGHT));
+  const auto labels =
+      mappedInput.mapLabels(tr(STR_BACK), listCount() > 0 ? tr(STR_SELECT) : "", tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }

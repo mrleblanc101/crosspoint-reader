@@ -158,5 +158,5 @@ class OpdsBookBrowserActivity final : public CatalogActivity {
   bool persistTokens();
   // Token-store key: URL plus username, so two accounts on the same server
   // keep separate tokens. \x1f (unit separator) can't appear in either field.
-  std::string tokenKey() const { return server.url + '\x1f' + server.username; }
+  std::string tokenKey() const { return server.tokenKey(); }
 };

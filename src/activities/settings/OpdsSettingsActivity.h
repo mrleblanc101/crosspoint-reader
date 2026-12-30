@@ -5,20 +5,23 @@
 
 /**
  * Edit screen for a single OPDS server.
- * Shows Name, URL, Username, Password fields and a Delete option.
+ * Shows Name, URL, Username, Password fields and, unless the caller has it, a Delete option.
  * Used for both adding new servers and editing existing ones.
  */
 class OpdsSettingsActivity final : public UiListActivity {
  public:
   /**
    * @param serverIndex Index into OpdsServerStore, or -1 for a new server
+   * @param deletedElsewhere The caller offers Delete itself, so it is not a row here
    */
-  explicit OpdsSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, int serverIndex = -1);
+  explicit OpdsSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, int serverIndex = -1,
+                                bool deletedElsewhere = false);
 
   void onEnter() override;
 
  private:
   int serverIndex;
+  const bool deletedElsewhere;
   OpdsServer editServer;
   bool isNewServer = false;
   bool showSaveError = false;

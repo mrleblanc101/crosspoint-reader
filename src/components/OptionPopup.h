@@ -349,6 +349,13 @@ class OptionPopup {
   void setIcons(const freeink::Icon* const* optionIcons) {
     icons.assign(optionIcons, optionIcons + ownedStrings.size());
   }
+  // Call after show(), on themes with sheets: each option is a setting with a
+  // switch. Choosing one flips it and fires the callback, and the sheet stays
+  // open until it is dismissed. Bit i of `on` is the state of option i.
+  void styleAsSwitches(const uint32_t on) {
+    switches = true;
+    switchedOn = on;
+  }
   bool isActive() const { return active; }
   const char* optionLabel(int index) const { return ownedStrings[index].c_str(); }
 
@@ -525,6 +532,13 @@ class OptionPopup {
             fui::bitmapFromIcon(check), fui::BitmapMode::Center, ink);
         content.width = fui::clampI16(content.width - check.w - 8);
       }
+      if (switches) {
+        constexpr int SWITCH_WIDTH = 48;
+        const bool on = (switchedOn.load() >> index & 1U) != 0;
+        const fui::Paint paper = fui::Paint::solid(isSelected ? fui::Color::Black : fui::Color::White);
+        drawSheetSwitch(target, content.right(), content.y + content.height / 2, on, ink, paper);
+        content.width = fui::clampI16(content.width - SWITCH_WIDTH - 8);
+      }
       if (!icons.empty()) {
         constexpr int ICON_GAP = 16;
         const freeink::Icon& icon = *icons[index];
@@ -540,6 +554,12 @@ class OptionPopup {
   }
 
   void confirmSelection() {
+    if (switches) {
+      const int index = selectedIndex.load();
+      switchedOn.fetch_xor(1U << index);
+      if (onSelectCallback) onSelectCallback(index);
+      return;
+    }
     active = false;
     // A selection can open another popup, for example to display an error.
     auto callback = std::move(onSelectCallback);
@@ -559,6 +579,7 @@ class OptionPopup {
     prompt = false;
     titleIcon = nullptr;
     icons.clear();
+    switches = false;
     uiReady = false;
     active = count > 0;
   }
@@ -572,6 +593,8 @@ class OptionPopup {
   std::atomic<int> selectedIndex{0};
   int currentOption = NO_CURRENT_OPTION;
   bool prompt = false;
+  bool switches = false;
+  std::atomic<uint32_t> switchedOn{0};  // flipped by input, read by rendering
   const freeink::Icon* titleIcon = nullptr;
   // Only rendering moves the viewport; input queues scroll/follow requests.
   mutable int firstOption = 0;

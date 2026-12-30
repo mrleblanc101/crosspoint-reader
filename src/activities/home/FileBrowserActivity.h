@@ -69,11 +69,14 @@ class FileBrowserActivity final : public UiListActivity {
   bool usesPageFooter() const override { return false; }
   void activateSelected();
 
-  // Neo on touch readers: the header carries a gear that opens the Files options.
+  // Neo on touch readers: the header carries three dots that open the Files options sheet.
   static constexpr freeink::ui::ActionId ACTION_OPTIONS = ACTION_USER;
   bool hasOptionsButton() const;
   std::string titleText() const;
   void openOptions();
+  // Lists the folder again when the options sheet changed which files it shows.
+  void applyHiddenFilesOption();
+  bool listedHiddenFiles = false;
 
   // Data loading
   void loadFiles();

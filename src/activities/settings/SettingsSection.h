@@ -19,9 +19,10 @@ inline constexpr size_t SETTINGS_SECTION_COUNT = static_cast<size_t>(SettingsSec
 // are the same in every theme.
 inline bool neoSettingsGroups() { return SETTINGS.uiTheme == CrossPointSettings::NEO; }
 
-// Neo's Files screen has a gear for its two options when the touch controller
-// answers; otherwise they are rows of the Library group.
-inline bool filesOptionsInHeader() { return neoSettingsGroups() && gpio.hasTouch(); }
+// Neo's Files and Online Catalogs screens have their options behind a header
+// button when the touch controller answers. Otherwise the Files options are rows
+// of the Library group, and the catalog options are rows below the servers.
+inline bool optionsInHeader() { return neoSettingsGroups() && gpio.hasTouch(); }
 
 inline StrId settingsSectionTitle(const SettingsSection section) {
   switch (section) {

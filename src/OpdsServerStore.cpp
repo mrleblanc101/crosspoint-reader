@@ -6,6 +6,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "OpdsTokenStore.h"
+
 void OpdsServerStore::toJson(JsonDocument& doc) const {
   JsonArray arr = doc["servers"].to<JsonArray>();
   for (const auto& server : servers) {
@@ -87,8 +89,14 @@ bool OpdsServerStore::removeServer(size_t index) {
   }
 
   LOG_DBG("OPS", "Removed server: %s", servers[index].name.c_str());
+  const std::string tokenKey = servers[index].tokenKey();
   servers.erase(servers.begin() + static_cast<ptrdiff_t>(index));
-  return saveToFile();
+  if (!saveToFile()) return false;
+  // Two entries can share an account; the last one takes its sign-in along.
+  const bool shared = std::any_of(servers.begin(), servers.end(),
+                                  [&tokenKey](const OpdsServer& other) { return other.tokenKey() == tokenKey; });
+  if (!shared) OPDS_TOKENS.put(tokenKey, OpdsTokens{});
+  return true;
 }
 
 const OpdsServer* OpdsServerStore::getServer(size_t index) const {

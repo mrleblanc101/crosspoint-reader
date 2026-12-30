@@ -388,11 +388,13 @@ bool ActivityManager::goToLibrary() {
 
 void ActivityManager::goToBrowser() {
   const auto& servers = OPDS_STORE.getServers();
-  // Skip the server picker when there's only one server configured
-  if (servers.size() == 1) {
+  // Skip the server picker when there's only one server configured. Neo keeps it:
+  // servers are edited and deleted there.
+  if (servers.size() == 1 && SETTINGS.uiTheme != CrossPointSettings::NEO) {
     goToCatalog(servers[0]);
   } else {
-    replaceWithAppsScreen(AppsScreen::Catalogs, std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
+    replaceWithAppsScreen(AppsScreen::Catalogs, std::make_unique<OpdsServerListActivity>(
+                                                    renderer, mappedInput, OpdsServerListActivity::Mode::Picker));
   }
 }
 
@@ -452,7 +454,7 @@ void ActivityManager::goBack() {
     goHome();
     return;
   }
-  if (currentActivity->name == "OpdsBookBrowser" && OPDS_STORE.getCount() > 1) {
+  if (currentActivity->name == "OpdsBookBrowser") {
     goToBrowser();  // the list this server was picked from
     return;
   }

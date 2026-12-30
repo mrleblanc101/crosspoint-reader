@@ -498,7 +498,9 @@ void FrontlightPanelActivity::addSheetTiles(UiScreen& screen, const int top) {
     // Without a state below it, the name may take both lines.
     labelStyle.maxLines = tile.hasState ? 1 : 2;
     const int labelHeight = tile.hasState ? SHEET_LABEL_HEIGHT : SHEET_LABEL_HEIGHT + SHEET_VALUE_HEIGHT;
-    target.text(fui::makeRect(slotX, labelTop, slotWidth, labelHeight), tile.label, labelStyle);
+    // A name on one line may use the empty edge of the tiles beside it.
+    const int spill = tile.hasState ? SHEET_SIDE / 2 : 0;
+    target.text(fui::makeRect(slotX - spill, labelTop, slotWidth + 2 * spill, labelHeight), tile.label, labelStyle);
     if (tile.hasState) {
       const char* const value = tile.on ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
       valueStyle.font = monoFontFor(value);
@@ -520,6 +522,7 @@ void FrontlightPanelActivity::buildSheet(UiScreen& screen) {
   const fui::Paint paper = fui::Paint::solid(fui::Color::White);
   const int screenWidth = renderer.getScreenWidth();
   target.fill(fui::makeRect(0, 0, screenWidth, panelBottom), paper);
+  darkenPage(renderer, 0, panelBottom, screenWidth, renderer.getScreenHeight() - panelBottom);
   UITheme::getInstance().getTheme().BaseTheme::drawHeader(
       renderer, Rect{0, metrics.topPadding, screenWidth, metrics.homeTopPadding - metrics.topPadding}, nullptr);
 

@@ -133,7 +133,7 @@ See [Reading Mode](#4-reading-mode) below for more information.
 
 ### 3.3 Browse Files Screen
 
-The Browse Files screen acts as a file and folder browser. The full path to the current directory is shown at the top of the screen. File extensions are displayed alongside each filename (turn off **Show File Extensions** in **Settings → System** to give names the full row; files that differ only by extension, such as `book.epub` and `book.xtc`, then look alike), and directories are shown with brackets (e.g. `[folder-name]`). Hidden files and folders (names beginning with `.`) appear only when **Show Hidden Files** is on, in the same place. In the Neo theme both settings open from the gear at the top right of this screen, or are in **Settings → Library** on devices without a touchscreen.
+The Browse Files screen acts as a file and folder browser. The full path to the current directory is shown at the top of the screen. File extensions are displayed alongside each filename (turn off **Show File Extensions** in **Settings → System** to give names the full row; files that differ only by extension, such as `book.epub` and `book.xtc`, then look alike), and directories are shown with brackets (e.g. `[folder-name]`). Hidden files and folders (names beginning with `.`) appear only when **Show Hidden Files** is on, in the same place. In the Neo theme both settings are in a sheet that opens from the three dots at the top right of this screen, or are in **Settings → Library** on devices without a touchscreen.
 
 * **Navigate List:** Use **Left** (or **Side Up**), or **Right** (or **Side Down**) to move the selection cursor up and down through folders and books. You can also long-press these buttons to scroll a full page up or down.
 * **Open Selection:** Press **Confirm** to open a folder or start reading a selected book. Selecting a `.bmp`, `.jpg`, or `.png` file will open the image viewer. In the Neo theme on touch devices, tap the image to show or hide two bars: back, the file name, and, when the image can be a sleep cover, a moon that offers to set it at the top; previous and next image at the bottom.
@@ -244,7 +244,8 @@ The Neo theme has seven groups: **General**, **Appearance**, **Sleep**, **Reader
 - **Refresh Frequency** is under Reader, and **Clear Reading Cache** is under Library.
 - **Library** also contains **Library View** on devices with extra memory.
 - **Manage Fonts** is in **Home → Apps → Manage → Fonts**.
-- **Show Hidden Files** and **Show File Extensions** open from the gear at the top right of Files. On devices without a touchscreen they are under Library.
+- **OPDS Servers** is in **Home → Apps → Online Catalogs**. See [OPDS Servers](#365-opds-servers-multiple-libraries).
+- **Show Hidden Files** and **Show File Extensions** open from the three dots at the top right of Files. On devices without a touchscreen they are under Library.
 
 #### 3.6.1 Display
 
@@ -449,9 +450,9 @@ Older settings carry over when you update: your old tap page-turn choices become
 
 CrossPoint supports saving multiple OPDS servers and switching between them when browsing catalogs. Browse them from **OPDS Browser** on the Home screen (plugin system off and a server saved), otherwise from **File Transfer -> OPDS Browser**. In the Neo theme, use **Home -> Apps -> Online Catalogs**.
 
-1. Open **Settings -> Connectivity -> OPDS Servers**.
+1. Open **Settings -> Connectivity -> OPDS Servers**. In the Neo theme, open **Home -> Apps -> Online Catalogs** instead.
 
-2. Select **Add Server** to create a new entry, or select an existing server to edit it.
+2. Select **Add Server** to create a new entry, or select an existing server to edit it. In the Neo theme, selecting a server browses it; hold it (or hold Confirm) for a sheet with **Edit** and **Delete**.
 
 3. Configure these fields:
    
@@ -461,7 +462,9 @@ CrossPoint supports saving multiple OPDS servers and switching between them when
    
    - **Username / Password**: Optional credentials for authenticated servers.
 
-4. Use **Delete Server** inside a server entry to remove it.
+4. Use **Delete Server** inside a server entry to remove it. In the Neo theme, use **Delete** in the sheet.
+
+In the Neo theme, the gear at the top right of Online Catalogs opens **Catalog Options**, with **Download folder** and **Filename format**. On devices without a touchscreen the two options are rows below the servers.
 
 Behavior notes:
 

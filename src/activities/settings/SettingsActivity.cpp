@@ -83,9 +83,9 @@ SettingsSection sectionFor(const SettingInfo& setting) {
       return SettingsSection::Sleep;
     }
     if (field == &CrossPointSettings::refreshFrequency) return SettingsSection::Reader;
-    // Touch readers have these behind the gear in Files (FilesOptionsActivity).
+    // Touch readers have these behind the three dots in Files.
     if (field == &CrossPointSettings::showHiddenFiles || field == &CrossPointSettings::showFileExtensions) {
-      return filesOptionsInHeader() ? SettingsSection::End : SettingsSection::Library;
+      return optionsInHeader() ? SettingsSection::End : SettingsSection::Library;
     }
   }
   // One reader menu there, so nothing to choose.
@@ -290,7 +290,8 @@ void SettingsActivity::rebuildSettings() {
     addAction(SettingsSection::Network, StrId::STR_BT_PAGE_TURNER, SettingAction::Bluetooth);
   }
   addAction(SettingsSection::Network, StrId::STR_KOREADER_SYNC, SettingAction::KOReaderSync);
-  addAction(SettingsSection::Network, StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser);
+  // Neo has the servers and their options under Apps, Online Catalogs.
+  if (!neo) addAction(SettingsSection::Network, StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser);
   addAction(SettingsSection::Network, StrId::STR_PLUGINS, SettingAction::Plugins);
 
   // OTA fetches this board's own release asset (see OtaUpdater); boards whose
@@ -927,7 +928,7 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
   // maxLines also marks smallText as explicit so the list does not replace it with bodyText.
   const bool compact = !mappedInput.hasTouch() || UITheme::getInstance().getMetrics().listCompactText;
   props.labelText = compact ? screen.theme().smallText : screen.theme().bodyText;
-  props.labelText.maxLines = 2;
+  props.labelText.maxLines = UITheme::getInstance().getMetrics().listCompactText ? 3 : 2;
   syncListViewport(screen, props);
   screen.list(props);
 }

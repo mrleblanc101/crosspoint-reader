@@ -32,6 +32,7 @@ popup_edges = between(popup, "    return handleButtons(", "  bool handleButtons(
 popup_confirm = between(popup, "  void confirmSelection()", "  void activate(")
 
 harness = r"""
+#include <atomic>
 #include <cassert>
 #include <functional>
 #include <string>
@@ -60,6 +61,8 @@ struct OptionPopup {
   std::string title, message, headline;
   std::vector<std::string> ownedStrings;
   std::function<void(int)> onSelectCallback;
+  bool switches = false;
+  std::atomic<unsigned> switchedOn{0};
   void showMessage(const char* titleStr, const char* messageStr, const char* const* options, int count, int current,
                    std::function<void(int)> onSelect, const char* headlineStr) {
     title = titleStr;

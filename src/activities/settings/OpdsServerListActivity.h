@@ -6,29 +6,41 @@
 #include "components/OptionPopup.h"
 
 /**
- * Activity showing the list of configured OPDS servers.
- * Allows adding new servers and editing/deleting existing ones.
- * When pickerMode is true, selecting a server navigates to the OPDS browser
- * instead of opening the editor (used from File Transfer).
+ * The configured OPDS servers, or how their downloads are saved.
+ *
+ * Neo reaches all of it from Apps, Online Catalogs: choosing a server browses
+ * it, holding one opens a sheet to edit or delete it, and the header's gear
+ * opens the options. The other themes edit servers from Settings.
  */
 class OpdsServerListActivity final : public UiListActivity {
  public:
-  explicit OpdsServerListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool pickerMode = false);
+  enum class Mode : uint8_t {
+    Settings,  // edit servers, plus the two options
+    Picker,    // choosing a server opens it in the OPDS browser
+    Options,   // the two options only
+  };
+
+  explicit OpdsServerListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Mode mode = Mode::Settings);
 
   void onEnter() override;
   void render(RenderLock&&) override;
 
  private:
-  int listCount() const override { return getItemCount(); }
+  int listCount() const override { return static_cast<int>(rowItems_.size()); }
   void buildScreen(UiScreen& screen) override;
   void activateIndex(int index) override;
+  void onRowLongPress(int index) override;
   // Popup input goes first; while it is open it consumes the pass.
   bool handleCustomInput() override;
+  bool handleButtons() override;
   // Picker mode backs out to the home menu rather than finishing.
   void onBackButton() override;
+  void drawChrome() override;
   const char* headerTitle() const override;
 
-  bool pickerMode = false;
+  static constexpr freeink::ui::ActionId ACTION_OPTIONS = ACTION_USER;
+
+  const Mode mode;
   OptionPopup optionPopup;
 
   // Row structure (labels, actionValue; server subtitles), rebuilt only when
@@ -36,8 +48,22 @@ class OpdsServerListActivity final : public UiListActivity {
   // and after returning from the server editor) — not on every repaint. The
   // folder/format rows' live subtitle is refreshed in place by buildScreen().
   std::vector<freeink::ui::ListItem> rowItems_;
+  // Rows after the servers, or -1 when this mode does not list them.
+  int addRow = -1;
+  int folderRow = -1;
+  int formatRow = -1;
   void rebuildRowItems();
+  void reloadServers();
+  void reloadServersLocked();  // the caller holds the render lock
 
-  int getItemCount() const;
-  void handleSelection();
+  int serverRows() const;
+  // Neo's Online Catalogs, where servers are also edited and deleted.
+  bool managesFromPicker() const;
+  bool hasOptionsButton() const;
+  void editServer(int index);  // -1 adds one
+  void editFolder();
+  void chooseFormat();
+  void openOptions();
+  void showServerActions(int index);
+  void confirmDelete(int index);
 };

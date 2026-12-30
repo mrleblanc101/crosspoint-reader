@@ -21,8 +21,10 @@ constexpr int CUSTOM_HEADER_2_INDEX = 5;
 }  // namespace
 
 OpdsSettingsActivity::OpdsSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                           const int serverIndex)
-    : UiListActivity("OpdsSettings", renderer, mappedInput), serverIndex(serverIndex) {
+                                           const int serverIndex, const bool deletedElsewhere)
+    : UiListActivity("OpdsSettings", renderer, mappedInput),
+      serverIndex(serverIndex),
+      deletedElsewhere(deletedElsewhere) {
   // Labels never change (unlike the values, which track editServer's fields
   // live), so they're set once here rather than every buildScreen() call.
   static constexpr StrId fieldNames[BASE_ITEMS] = {StrId::STR_SERVER_NAME,     StrId::STR_OPDS_SERVER_URL,
@@ -37,7 +39,7 @@ OpdsSettingsActivity::OpdsSettingsActivity(GfxRenderer& renderer, MappedInputMan
 }
 
 int OpdsSettingsActivity::getMenuItemCount() const {
-  return isNewServer ? BASE_ITEMS : BASE_ITEMS + 1;  // +1 for Delete
+  return isNewServer || deletedElsewhere ? BASE_ITEMS : BASE_ITEMS + 1;  // +1 for Delete
 }
 
 void OpdsSettingsActivity::onEnter() {
@@ -224,7 +226,8 @@ void OpdsSettingsActivity::buildScreen(UiScreen& screen) {
 const char* OpdsSettingsActivity::headerTitle() const {
   // Reuse STR_OPDS_BROWSER as the "edit existing server" title.
   // New server creation uses STR_ADD_SERVER.
-  return isNewServer ? tr(STR_ADD_SERVER) : tr(STR_OPDS_BROWSER);
+  if (isNewServer) return tr(STR_ADD_SERVER);
+  return deletedElsewhere && !editServer.name.empty() ? editServer.name.c_str() : tr(STR_OPDS_BROWSER);
 }
 
 void OpdsSettingsActivity::drawFooter() {

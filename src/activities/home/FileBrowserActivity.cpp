@@ -14,7 +14,6 @@
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
-#include "FilesOptionsActivity.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
 #include "activities/settings/SettingsSection.h"
@@ -24,6 +23,7 @@
 #include "components/PageFooter.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/headerIcons.h"
 #include "components/icons/readerSheetIcons.h"
 #include "fontIds.h"
 #include "util/BookCacheUtils.h"
@@ -97,6 +97,7 @@ FileBrowserActivity::FileBrowserActivity(GfxRenderer& renderer, MappedInputManag
 void FileBrowserActivity::loadFiles() {
   files.clear();
   prewarmedStart = -1;  // new folder contents: re-prewarm the visible window
+  listedHiddenFiles = SETTINGS.showHiddenFiles != 0;
 
   auto root = Storage.open(basepath.c_str());
   if (!root || !root.isDirectory()) {
@@ -545,7 +546,11 @@ void FileBrowserActivity::renameSelectedFile(const std::string& oldPath, const s
 }
 
 bool FileBrowserActivity::handleCustomInput() {
-  if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return true;
+  const auto repaint = [this] {
+    if (!optionPopup.isActive()) applyHiddenFilesOption();
+    requestUpdate();
+  };
+  if (optionPopup.handleInput(mappedInput, repaint)) return true;
 
   // Long press BACK (1s+) goes to root folder (Books mode only).
   // In firmware-pick mode we keep navigation simple: short Back = up dir / cancel.
@@ -635,7 +640,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   if (hasOptionsButton()) {
     // In place of drawChrome()'s header, which cannot take a button.
     catalogScreenHeader(screen, renderer, titleText().c_str(),
-                        CatalogHeaderButton{fui::bitmapFromIcon(icon_settings_32), ACTION_OPTIONS});
+                        CatalogHeaderButton{fui::bitmapFromIcon(icon_header_more_32), ACTION_OPTIONS});
   }
   screen.setContentMarginFromScreen(fullWidthContentMargin());
 
@@ -718,7 +723,7 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   screen.list(props);
 }
 
-bool FileBrowserActivity::hasOptionsButton() const { return mode == Mode::Books && filesOptionsInHeader(); }
+bool FileBrowserActivity::hasOptionsButton() const { return mode == Mode::Books && optionsInHeader(); }
 
 std::string FileBrowserActivity::titleText() const {
   if (mode == Mode::PickFirmware) return tr(STR_SELECT_FIRMWARE_FILE);
@@ -726,26 +731,27 @@ std::string FileBrowserActivity::titleText() const {
 }
 
 void FileBrowserActivity::openOptions() {
+  if (optionPopup.isActive()) return;
+  static constexpr StrId labels[] = {StrId::STR_SHOW_HIDDEN_FILES, StrId::STR_SHOW_FILE_EXTENSIONS};
   app.clearTapFlash();
-  auto options = makeUniqueNoThrow<FilesOptionsActivity>(renderer, mappedInput);
-  if (!options) {
-    LOG_ERR("FileBrowser", "OOM: files options");
-    return;
-  }
-  startActivityForResult(std::move(options), [this, hiddenShown = SETTINGS.showHiddenFiles](const ActivityResult&) {
-    // Extensions are read while drawing; only hidden files change the list.
-    if (SETTINGS.showHiddenFiles == hiddenShown) {
-      requestUpdate();
-      return;
-    }
-    RenderLock lock(*this);
-    const std::string selected = nav.selected >= 0 && nav.selected < listCount() ? files[nav.selected] : "";
-    loadFiles();
-    nav.selected = static_cast<int>(findEntry(selected));
-    nav.follow(listCount());
-    lock.unlock();
-    requestUpdate();
+  RenderLock lock(*this);
+  optionPopup.show(StrId::STR_FILES_OPTIONS, labels, 2, OptionPopup::NO_CURRENT_OPTION, [](const int index) {
+    uint8_t& value = index == 0 ? SETTINGS.showHiddenFiles : SETTINGS.showFileExtensions;
+    value = value ? 0 : 1;
+    SETTINGS.saveToFile();
   });
+  optionPopup.styleAsSwitches((SETTINGS.showHiddenFiles ? 1U : 0U) | (SETTINGS.showFileExtensions ? 2U : 0U));
+  lock.unlock();
+  requestUpdate();
+}
+
+void FileBrowserActivity::applyHiddenFilesOption() {
+  if (listedHiddenFiles == (SETTINGS.showHiddenFiles != 0)) return;
+  RenderLock lock(*this);
+  const std::string selected = nav.selected >= 0 && nav.selected < listCount() ? files[nav.selected] : "";
+  loadFiles();
+  nav.selected = static_cast<int>(findEntry(selected));
+  nav.follow(listCount());
 }
 
 void FileBrowserActivity::drawChrome() {

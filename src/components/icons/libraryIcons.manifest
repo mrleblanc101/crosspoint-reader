@@ -11,3 +11,5 @@ library-open = book-open
 library-recent = history
 library-delete = trash
 library-refresh = refresh-cw
+library-edit = pencil-line
+library-server = server

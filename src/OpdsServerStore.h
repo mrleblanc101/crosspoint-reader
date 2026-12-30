@@ -23,6 +23,8 @@ struct OpdsServer {
 
   // Headers with a non-empty name, ready to hand to HttpDownloader.
   std::vector<HttpDownloader::Header> activeCustomHeaders() const;
+  // Key of this account's sign-in tokens in OpdsTokenStore.
+  std::string tokenKey() const { return url + '\x1f' + username; }
 };
 
 /**

@@ -115,6 +115,7 @@ popup_harness = r"""
 #include <atomic>
 #include <cassert>
 #include <cstddef>
+#include <cstdint>
 #include <functional>
 #include <vector>
 struct RenderLock { ~RenderLock() {} };
@@ -126,6 +127,8 @@ struct Popup {
   std::atomic<int> selectedIndex{0};
   int pendingScroll = 0;
   bool followSelection = false;
+  bool switches = false;
+  std::atomic<uint32_t> switchedOn{0};
   std::vector<int> ownedStrings{0};
   std::function<void(int)> onSelectCallback;
   bool isActive() const { return active; }
@@ -180,6 +183,23 @@ int main() {
   for (int i = 0; i < 20; ++i) longPopup.handleButtons(false, true, false, false, [] {});
   longPopup.handleButtons(false, false, true, false, [] {});
   assert(chosen == 20);
+  assert(!longPopup.isActive());
+
+  // A sheet of switches flips the chosen one, reports it every time and stays open.
+  Popup sheet;
+  sheet.ownedStrings.resize(2);
+  sheet.switches = true;
+  sheet.switchedOn = 2;
+  int flips = 0;
+  sheet.onSelectCallback = [&](int index) { flips += index == 0 ? 1 : 100; };
+  sheet.handleButtons(false, false, true, false, [] {});
+  assert(sheet.isActive() && sheet.switchedOn == 3 && flips == 1);
+  sheet.handleButtons(false, true, false, false, [] {});
+  sheet.handleButtons(false, false, true, false, [] {});
+  sheet.handleButtons(false, false, true, false, [] {});
+  assert(sheet.isActive() && sheet.switchedOn == 3 && flips == 201);
+  sheet.handleButtons(false, false, false, true, [] {});
+  assert(!sheet.isActive() && flips == 201);
 
   ClipSelectionActivity usable;
   usable.wordCount = 1;

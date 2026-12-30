@@ -139,6 +139,7 @@ static const GfxRenderer::HiResIcon kHiResIcons[] = {
     {icon_chevron_right_24_bits, icon_chevron_right_72_bits, 24, 72},
     {icon_check_24_bits, icon_check_72_bits, 24, 72},
     {icon_rotate_ccw_32_bits, icon_rotate_ccw_96_bits, 32, 96},
+    {icon_header_more_32_bits, icon_header_more_96_bits, 32, 96},
     {icon_reader_contents_24_bits, icon_reader_contents_72_bits, 24, 72},
     {icon_reader_text_24_bits, icon_reader_text_72_bits, 24, 72},
     {icon_reader_more_24_bits, icon_reader_more_72_bits, 24, 72},

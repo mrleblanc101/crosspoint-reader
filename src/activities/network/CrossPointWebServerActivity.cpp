@@ -473,17 +473,18 @@ void CrossPointWebServerActivity::render(RenderLock&&) {
 }
 
 void CrossPointWebServerActivity::renderServerPage() const {
-  const std::string hostnameUrl = std::string("http://") + AP_HOSTNAME + ".local/";
+  // No slash at the end: right-to-left prefixes would move it to the front.
+  const std::string hostnameUrl = std::string("http://") + AP_HOSTNAME + ".local";
   if (isApMode) {
     // follows spec at https://github.com/zxing/zxing/wiki/Barcode-Contents#wi-fi-network-config-android-ios-11
     transfer_ui::drawHotspot(renderer, connectedSSID, "WIFI:T:nopass;S:" + connectedSSID + ";;", hostnameUrl,
-                             tr(STR_OR_HTTP_PREFIX) + connectedIP + "/");
+                             tr(STR_OR_HTTP_PREFIX) + connectedIP);
   } else {
     const bool wifiUp = WiFi.status() == WL_CONNECTED && consecutiveDisconnects == 0;
     transfer_ui::drawNetworkLine(renderer, wifiUp ? std::max(1, lastWifiBars) : 0, connectedSSID.c_str(),
                                  wifiUp ? tr(STR_CONNECTED) : tr(STR_RECONNECTING));
-    transfer_ui::drawWebAddress(renderer, "http://" + connectedIP + "/",
-                                std::string(tr(STR_OR_HTTP_PREFIX)) + AP_HOSTNAME + ".local/");
+    transfer_ui::drawWebAddress(renderer, "http://" + connectedIP,
+                                std::string(tr(STR_OR_HTTP_PREFIX)) + AP_HOSTNAME + ".local");
   }
   const auto labels = mappedInput.mapLabels(tr(STR_EXIT), "", "", "");
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
