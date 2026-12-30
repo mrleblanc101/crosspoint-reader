@@ -867,7 +867,7 @@ void setup() {
   const bool suppressRestartPower = isSilentReboot && (silentRebootPayload & SILENT_REBOOT_SUPPRESS_POWER) != 0;
   const auto appsScreenFrom = [payload = silentRebootPayload](const uint32_t shift) {
     const uint32_t value = payload >> shift & SILENT_REBOOT_APPS_MASK;
-    return value <= static_cast<uint32_t>(AppsScreen::Fonts) ? static_cast<AppsScreen>(value) : AppsScreen::None;
+    return value <= static_cast<uint32_t>(AppsScreen::Dictionaries) ? static_cast<AppsScreen>(value) : AppsScreen::None;
   };
   const AppsScreen snapshotApps = appsScreenFrom(SILENT_REBOOT_APPS_SCREEN_SHIFT);
   const AppsScreen snapshotAppsReturn = appsScreenFrom(SILENT_REBOOT_APPS_RETURN_SHIFT);

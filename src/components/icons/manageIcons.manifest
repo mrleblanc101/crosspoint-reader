@@ -1,0 +1,7 @@
+# Regenerate from the repository root with:
+#   python3 freeink-sdk/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/manageIcons.manifest \
+#     --svgdir freeink-sdk/libs/assets/Icons/lucide/icons \
+#     --sizes 32 --out src/components/icons/manageIcons.h
+manage-fonts = type
+manage-dictionaries = book-a

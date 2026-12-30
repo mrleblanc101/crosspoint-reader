@@ -119,7 +119,7 @@ The Home screen is the main entry point to the firmware. From here you can navig
 
 When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
 
-The Neo theme has its own Home screen with four entries: **Library**, **Transfer** (File Transfer), **Apps**, and **Settings**. **Apps** lists **Marketplace** (Plugin Hub), **Online Catalogs** (your OPDS servers), your installed plugins, and **Manage**, which holds **Files** (Browse Files) and **Fonts** (Manage Fonts). Back in any of these returns to the screen you opened it from. **Settings → Appearance → Home Layout** chooses between twelve layouts: a list, a grid, or tabs for the menu, with one to seven books above it.
+The Neo theme has its own Home screen with four entries: **Library**, **Transfer** (File Transfer), **Apps**, and **Settings**. **Apps** lists **Marketplace** (Plugin Hub), **Online Catalogs** (your OPDS servers), your installed plugins, and **Manage**, which holds **Files** (Browse Files), **Fonts** (Manage Fonts), and **Dictionaries**. Back in any of these returns to the screen you opened it from. **Settings → Appearance → Home Layout** chooses between twelve layouts: a list, a grid, or tabs for the menu, with one to seven books above it.
 
 - The first book is the last one you read. Press **Back** to resume it from any layout.
 - Covers show how much you have read, or **NEW** for a book you have not started. One-book and carousel layouts show this below the main cover. Layouts with more than one book add unopened books from the Library when you have few recent books. On devices without extra memory (X3 and X4), this starts once you have opened the Library.
@@ -244,6 +244,7 @@ The Neo theme has seven groups: **General**, **Appearance**, **Sleep**, **Reader
 - **Refresh Frequency** is under Reader, and **Clear Reading Cache** is under Library.
 - **Library** also contains **Library View** on devices with extra memory.
 - **Manage Fonts** is in **Home → Apps → Manage → Fonts**.
+- **Dictionaries** are added and removed in **Home → Apps → Manage → Dictionaries**. The one used for lookups is still chosen in **Settings → Reader → Dictionary**.
 - **OPDS Servers** is in **Home → Apps → Online Catalogs**. See [OPDS Servers](#365-opds-servers-multiple-libraries).
 - **Show Hidden Files** and **Show File Extensions** open from the three dots at the top right of Files. On devices without a touchscreen they are under Library.
 
@@ -762,7 +763,7 @@ If the device sleeps or you close the book after following a link, the book reop
 
 ### Dictionary Lookup
 
-Words on the current page can be looked up in an offline StarDict dictionary stored on the SD card. Copy a dictionary to the `/dictionaries/` folder, select it in **Settings → Reader → Dictionary**, then start a lookup by choosing **Look Up** in the **[Reader Menu](#5-reader-menu)** (or by holding **Confirm**, if the **Menu long press** setting in **[Controls Settings](#363-controls)** is set to "Dictionary"). Use **Left/Right** to highlight a word and press **Confirm** to show its definition.
+Words on the current page can be looked up in an offline StarDict dictionary stored on the SD card. In the Neo theme, download one over Wi-Fi in **Home → Apps → Manage → Dictionaries**; the first one is selected for you. Or copy a dictionary to the `/dictionaries/` folder, select it in **Settings → Reader → Dictionary**, then start a lookup by choosing **Look Up** in the **[Reader Menu](#5-reader-menu)** (or by holding **Confirm**, if the **Menu long press** setting in **[Controls Settings](#363-controls)** is set to "Dictionary"). Use **Left/Right** to highlight a word and press **Confirm** to show its definition.
 
 See [docs/dictionary.md](docs/dictionary.md) for supported formats, setup, and where to find dictionaries.
 

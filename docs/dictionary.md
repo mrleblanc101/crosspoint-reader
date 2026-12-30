@@ -20,6 +20,14 @@ Not supported: dictionaries with 64-bit index offsets (`idxoffsetbits=64` in the
 
 ## Setting Up a Dictionary
 
+### Downloading (Neo theme)
+
+Open **Home → Apps → Manage → Dictionaries** and choose **Get Dictionaries**. The reader joins Wi-Fi, lists the dictionaries by language and installs the one you choose in `/dictionaries/`. If no dictionary is selected yet, it becomes the selected one. Choosing an installed dictionary offers to delete it.
+
+The list and files come from the community [Dictionaries plugin](https://github.com/jadehawk/dictionaries.crosspoint-plugin): monolingual dictionaries made from Wiktionary (CC BY-SA and GFDL), and Webster's 1913 (public domain).
+
+### Copying one yourself
+
 1. Copy your dictionary folder(s) to `/dictionaries/` on the SD card — one dictionary per folder, e.g. `/dictionaries/webster/webster.idx` + `webster.dict.dz`. A hidden `/.dictionaries/` folder (dot-prefixed) works the same way, for keeping it out of the file browser.
 2. Open **Settings → Reader → Dictionary** on the device.
 3. Select a dictionary from the list, or **None** to disable lookups.

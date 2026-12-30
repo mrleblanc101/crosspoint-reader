@@ -210,6 +210,20 @@ int calibreStatusTop(const GfxRenderer& renderer) {
   return std::min(area.y + DESIGN_TOP, area.bottom() - STATUS_HEIGHT);
 }
 
+void drawSteps(const GfxRenderer& renderer, const StrId* const steps, const size_t count) {
+  constexpr int TOP = 24;
+  constexpr int GAP = 20;
+  fui::GfxRendererTarget target = makeUiTarget(renderer);
+  const fui::Rect area = contentArea(renderer);
+  const auto style = textStyle(FONT_LIST_LABEL, fui::TextAlign::Left, false, 6);
+  int y = area.y + TOP;
+  for (size_t i = 0; i < count; ++i) {
+    y = drawStep(target, area.x + SIDE, y, area.width - 2 * SIDE, static_cast<char>('1' + i), I18N.get(steps[i]),
+                 style) +
+        GAP;
+  }
+}
+
 void drawCalibreSetup(const GfxRenderer& renderer) {
   constexpr int SECTION_TOP = 24;
   constexpr int HEADING_GAP = 16;

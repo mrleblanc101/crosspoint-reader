@@ -574,7 +574,8 @@ browser-side.
   from the entry; bearer/Basic/`{cfg.*}` auth. See `bookfusion` (JSON + token)
   and `webdav` (XML + config creds).
 - **Dictionary store** — browse a JSON index of dictionary files, download to
-  the SD dictionary dir. No native equivalent. Build: token-less `json` catalog,
+  the SD dictionary dir. The Neo theme has one
+  built in (Apps → Manage → Dictionaries). Build: token-less `json` catalog,
   `download.dest_dir` = the dictionary folder, no sidecar. ~15 lines.
 - **Theme store / font store** — same shape as the dictionary store, pointed at
   the theme or font directory. Asset catalogs OPDS can't express.

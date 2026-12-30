@@ -421,7 +421,8 @@ bool ActivityManager::openAppsScreen(const AppsScreen screen, const AppsScreen r
   std::unique_ptr<Activity> activity;
   switch (screen) {
     case AppsScreen::None:
-    case AppsScreen::Fonts:  // pushed by Manage
+    case AppsScreen::Fonts:  // these two are pushed by Manage
+    case AppsScreen::Dictionaries:
       return false;
     case AppsScreen::Apps:
       activity = makeUniqueNoThrow<PluginCatalogActivity>(renderer, mappedInput,

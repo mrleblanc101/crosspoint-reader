@@ -1,5 +1,6 @@
 #pragma once
 #include <GfxRenderer.h>
+#include <I18n.h>
 
 #include <cstddef>
 #include <string>
@@ -20,6 +21,9 @@ void drawWebAddress(const GfxRenderer& renderer, const std::string& url, const s
 // Two steps, each with its own code: join the reader's network, open its page.
 void drawHotspot(const GfxRenderer& renderer, const std::string& network, const std::string& joinCode,
                  const std::string& url, const std::string& alternativeUrl);
+
+// Numbered instructions, filling the screen below the header.
+void drawSteps(const GfxRenderer& renderer, const StrId* steps, size_t count);
 
 void drawCalibreSetup(const GfxRenderer& renderer);
 

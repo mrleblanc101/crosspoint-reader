@@ -21,7 +21,7 @@ class RenderLock;  // forward declaration
 struct OpdsServer;
 
 // The screens behind Neo's Apps entry. Values are stored across a silent restart.
-enum class AppsScreen : uint8_t { None, Apps, Manage, Catalogs, Files, Fonts };
+enum class AppsScreen : uint8_t { None, Apps, Manage, Catalogs, Files, Fonts, Dictionaries };
 
 enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, PLUGINS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU, APPS };
 
