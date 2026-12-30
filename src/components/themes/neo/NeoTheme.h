@@ -11,6 +11,7 @@ constexpr ThemeMetrics values = [] {
   ThemeMetrics v = LyraMetrics::values;
   // The band starts at 10 and ends at 100: status bar to 44, title bar below.
   v.topPadding = 10;
+  v.batteryWidth = 28;  // drawStatusBar() adds 2: the 30 px box of drawRoundBattery()
   v.batteryBarHeight = 34;
   v.headerHeight = 90;
   v.headerUnderlineSize = 0;

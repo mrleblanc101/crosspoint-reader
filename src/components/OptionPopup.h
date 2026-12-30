@@ -160,12 +160,13 @@ class OptionPopup {
     if (!active) return false;
     const auto popupLabels = input.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
     GUI.drawButtonHints(renderer, popupLabels.btn1, popupLabels.btn2, popupLabels.btn3, popupLabels.btn4);
-    render(renderer);
+    render(renderer, true);
     renderer.displayBuffer();
     return true;
   }
 
-  void render(const GfxRenderer& renderer) const {
+  // hasButtonHints: the caller drew hints beside the popup, as processRender() does.
+  void render(const GfxRenderer& renderer, const bool hasButtonHints = false) const {
     if (!active) return;
     namespace fui = freeink::ui;
 
@@ -298,6 +299,8 @@ class OptionPopup {
     const int16_t height = fui::optionDialogHeight(target, props, width);
     const fui::Rect dialogRect = sheet ? fui::Rect{screen.x, fui::clampI16(screen.bottom() - height), width, height}
                                        : fui::centeredRect(screen, fui::Size{width, height});
+
+    if (sheet) drawSheetScrim(renderer, dialogRect.y, hasButtonHints);
 
     // Chrome guard first, options after: route() scans newest-first, so the
     // option buttons win inside the dialog and the guard absorbs the rest.

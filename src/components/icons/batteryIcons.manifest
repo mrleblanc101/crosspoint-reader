@@ -1,0 +1,7 @@
+# The bolt variant of the outline in BaseTheme.cpp (drawRoundBattery).
+# Regenerate from the repository root with:
+#   python3 freeink-sdk/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/batteryIcons.manifest \
+#     --svgdir src/components/icons \
+#     --sizes 30 --out src/components/icons/batteryIcons.h
+battery-charging = battery-charging-round

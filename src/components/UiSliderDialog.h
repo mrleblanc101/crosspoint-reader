@@ -93,14 +93,16 @@ inline int16_t sliderDialogWidth(const freeink::ui::Rect bounds) {
 
 // Draws the panel at the bottom edge or in the middle of `bounds`, as the theme
 // has it, and returns its content band.
-inline freeink::ui::Rect drawSliderDialog(UiAppHost::UiScreen& screen, const freeink::ui::Rect bounds,
-                                          const int16_t height, const freeink::ui::OptionDialogProps& props,
+inline freeink::ui::Rect drawSliderDialog(UiAppHost::UiScreen& screen, const GfxRenderer& renderer,
+                                          const freeink::ui::Rect bounds, const int16_t height,
+                                          const freeink::ui::OptionDialogProps& props,
                                           const freeink::ui::ActionId chromeAction) {
   namespace fui = freeink::ui;
   const bool sheet = UITheme::getInstance().getMetrics().optionSheet;
   const int16_t width = sliderDialogWidth(bounds);
   const fui::Rect dialog = sheet ? fui::makeRect(bounds.x, bounds.bottom() - height, width, height)
                                  : fui::centeredRect(bounds, fui::Size{width, height});
+  if (sheet) drawSheetScrim(renderer, dialog.y);
   // Chrome guard first, controls after: routing scans newest-first, so the
   // buttons and slider win inside the dialog and the guard absorbs the rest,
   // the same pattern as OptionPopup.
@@ -171,7 +173,7 @@ inline void buildSliderDialogScreen(UiAppHost::UiScreen& screen, const GfxRender
   // readout and the slider band (which already carries its endpoints line).
   const int16_t height = fui::clampI16(
       fui::optionDialogHeight(screen.target(), props, sliderDialogWidth(bounds)) - theme.spaceMd, 0, bounds.height);
-  const fui::Rect band = drawSliderDialog(screen, bounds, height, props, spec.chromeAction);
+  const fui::Rect band = drawSliderDialog(screen, renderer, bounds, height, props, spec.chromeAction);
 
   if (!touch) {
     // Two-line step hint (front buttons = fine step, side buttons = coarse

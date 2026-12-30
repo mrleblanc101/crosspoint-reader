@@ -235,7 +235,7 @@ void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
       fui::clampI16(kRows * std::max<int>(theme.rowHeight, theme.minTouchSize) + (kRows - 1) * gap);
   const int chromeHeight = fui::optionDialogHeight(screen.target(), dialogProps, width) + dialogProps.gap;
   dialogProps.contentHeight = fui::clampI16(std::min<int>(maxContent, bounds.height - chromeHeight), 0, bounds.height);
-  const auto area = drawSliderDialog(screen, bounds, fui::clampI16(chromeHeight + dialogProps.contentHeight),
+  const auto area = drawSliderDialog(screen, renderer, bounds, fui::clampI16(chromeHeight + dialogProps.contentHeight),
                                      dialogProps, ACTION_CHROME);
 
   const int16_t cellWidth = (area.width - (kColumns - 1) * gap) / kColumns;

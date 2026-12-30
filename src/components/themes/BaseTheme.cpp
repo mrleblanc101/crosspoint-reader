@@ -24,6 +24,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/batteryIcons.h"
 #include "components/icons/bookmark.h"
 #include "components/icons/cover.h"
 #include "components/icons/headerIcons.h"
@@ -43,6 +44,7 @@ void BaseTheme::setNavigationRow(freeink::ui::ListItem& item) {
 
 // Internal constants
 namespace {
+constexpr int ROUND_BATTERY_SIZE = 30;
 constexpr int bookmarkStatusIconWidth = 16;
 constexpr int bookmarkStatusIconHeight = 14;
 constexpr int bookmarkStatusIconGap = 4;
@@ -56,6 +58,34 @@ void drawBookmarkStatusIcon(const GfxRenderer& renderer, const int x, const int 
       const uint8_t mask = 1U << (7 - (col % 8));
       renderer.drawPixel(x + col, y + row, (byte & mask) != 0);
     }
+  }
+}
+
+// Sampled once per header by applyHeaderStatus() for drawStatusIcons(): each
+// reading can move the battery filter. Headers draw on the single render task.
+struct HeaderBattery {
+  int percent = 0;
+  bool charging = false;
+};
+HeaderBattery headerBattery;
+
+// The rounded battery of themes with status icons: an outline whose bar follows
+// the level, or the bolt while charging. `x`, `y` is the corner of its 30 px box.
+void drawRoundBattery(freeink::ui::DrawTarget& target, const int x, const int y, const int percent,
+                      const bool charging) {
+  namespace fui = freeink::ui;
+  if (charging) {
+    target.bitmap(fui::makeRect(x, y, ROUND_BATTERY_SIZE, ROUND_BATTERY_SIZE),
+                  fui::bitmapFromIcon(icon_battery_charging_30), fui::BitmapMode::Center);
+    return;
+  }
+  const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
+  target.stroke(fui::makeRect(x + 1, y + 8, 24, 14), ink, 2, 4);
+  target.fill(fui::makeRect(x + 27, y + 13, 2, 4), ink);
+  constexpr int EMPTY_WIDTH = 6;
+  constexpr int LEVEL_WIDTH = 10;
+  if (percent > 0) {
+    target.fill(fui::makeRect(x + 5, y + 12, EMPTY_WIDTH + LEVEL_WIDTH * std::min(percent, 100) / 100, 6), ink, 2);
   }
 }
 
@@ -86,6 +116,10 @@ void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const bo
 
   namespace fui = freeink::ui;
   fui::GfxRendererFrame<1> ui(renderer, SMALL_FONT_ID);
+  if (UITheme::getInstance().getMetrics().statusIcons) {
+    drawRoundBattery(ui.target, rect.x, y + (rect.height - ROUND_BATTERY_SIZE) / 2, percentage, gpio.isUsbConnected());
+    return;
+  }
   fui::BatteryIndicatorProps props;
   props.percent = static_cast<uint8_t>(std::min<uint16_t>(percentage, 100));
   props.charging = gpio.isUsbConnected();
@@ -316,7 +350,14 @@ void BaseTheme::applyHeaderStatus(const GfxRenderer& renderer, freeink::ui::Head
     snprintf(percentText, sizeof(percentText), "%u%%", static_cast<unsigned>(percentage));
     status.battery.label = percentText;
   }
-  status.battery.glyphWidth = metrics.statusIcons ? 22 : 16;
+  if (metrics.statusIcons) {
+    headerBattery = {status.battery.percent, status.battery.charging};
+    // An empty bar draws the label alone; drawStatusIcons() adds the battery.
+    status.battery.style = freeink::ui::BatteryIndicatorStyle::Bar;
+    status.battery.percent = 0;
+    status.battery.charging = false;
+  }
+  status.battery.glyphWidth = metrics.statusIcons ? ROUND_BATTERY_SIZE : 16;
   status.battery.glyphHeight = 12;
   status.battery.gap = batteryPercentSpacing;
   status.batteryLeft = false;
@@ -380,8 +421,10 @@ void BaseTheme::drawStatusIcons(freeink::ui::DrawTarget& target, const freeink::
   constexpr int ICON_SIZE = 24;
   constexpr int ICON_GAP = 4;
   const auto& status = props.status;
-  // Left of what fui::header() drew for the battery: glyph, terminal nub, label.
-  int right = band.right() - status.edgeInset - status.battery.glyphWidth - 2;
+  int right = band.right() - status.edgeInset - ROUND_BATTERY_SIZE;
+  drawRoundBattery(target, right, band.y + (status.stripHeight - ROUND_BATTERY_SIZE) / 2, headerBattery.percent,
+                   headerBattery.charging);
+  // Left of the percentage fui::header() drew beside it.
   if (status.battery.label) {
     right -= status.battery.gap +
              target.measureText(status.battery.text.font, status.battery.label, status.battery.text).width;
@@ -395,7 +438,7 @@ void BaseTheme::drawStatusIcons(freeink::ui::DrawTarget& target, const freeink::
   };
   if (WiFi.getMode() != WIFI_MODE_NULL) draw(icon_wifi_24);
   if (bleturner::status().running) draw(icon_bluetooth_24);
-  if (status.battery.charging) draw(icon_usb_24);
+  if (headerBattery.charging) draw(icon_usb_24);
 }
 
 freeink::ui::Rect BaseTheme::headerBand(const GfxRenderer& renderer, const freeink::ui::Rect rect,

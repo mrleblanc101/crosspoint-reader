@@ -125,7 +125,7 @@ struct ThemeMetrics {
 
   // Neo look. The defaults keep the other themes as they are.
   bool accentFonts = false;      // screen titles in the title face, status text in the mono face
-  bool statusIcons = false;      // USB, Bluetooth and Wi-Fi marks left of the battery
+  bool statusIcons = false;      // USB, Bluetooth and Wi-Fi marks left of a rounded battery
   bool listCompactText = false;  // lists: labels one size down, values and subtitles two
   bool listSeparators = false;   // dotted rule between rows
   bool listChevrons = false;     // chevron on rows that open another screen

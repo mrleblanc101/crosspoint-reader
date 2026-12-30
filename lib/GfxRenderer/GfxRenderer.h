@@ -46,7 +46,7 @@ enum Color : uint8_t { Clear = 0x00, White = 0x01, LightGray = 0x05, DarkGray = 
 class GfxRenderer {
  public:
   enum RenderMode { BW, GRAYSCALE_LSB, GRAYSCALE_MSB };
-  enum class DitherMode { Replace, PreserveInk };
+  enum class DitherMode { Replace, PreserveInk, ThinInk };
 
   // Logical screen orientation from the perspective of callers
   enum Orientation {
@@ -412,7 +412,8 @@ class GfxRenderer {
                        bool roundTopRight, bool roundBottomLeft, bool roundBottomRight, bool state) const;
   void maskRoundedRectOutsideCorners(int x, int y, int width, int height, int radius, Color color = Color::White) const;
   void fillRect(int x, int y, int width, int height, bool state = true) const;
-  // PreserveInk adds the pattern's black pixels without clearing existing ink.
+  // PreserveInk adds the pattern's black pixels without clearing existing ink;
+  // ThinInk (gray patterns only) clears ink at those pixels instead and adds none.
   void fillRectDither(int x, int y, int width, int height, Color color, DitherMode mode = DitherMode::Replace) const;
   void fillRoundedRect(int x, int y, int width, int height, int cornerRadius, Color color) const;
   void fillRoundedRect(int x, int y, int width, int height, int cornerRadius, bool roundTopLeft, bool roundTopRight,

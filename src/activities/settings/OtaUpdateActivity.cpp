@@ -64,13 +64,20 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   const char* options[] = {tr(STR_CANCEL), tr(STR_UPDATE)};
   // Default the selection to Update so the hardware Confirm button installs,
   // matching the pre-popup layout (Back = cancel, Confirm = update).
-  confirmPopup.show(tr(STR_NEW_UPDATE), options, 2, 1, [this](const int idx) {
+  // The overlay behind a sheet would dim the versions, so the sheet holds them.
+  std::string versions;
+  if (UITheme::getInstance().getMetrics().optionSheet) {
+    versions = std::string(tr(STR_CURRENT_VERSION)) + CROSSPOINT_VERSION + "\n" + tr(STR_NEW_VERSION) +
+               updater.getLatestVersion();
+  }
+  const auto onChoice = [this](const int idx) {
     if (idx == 1) {
       runUpdateInstall();
     } else {
       finish();
     }
-  });
+  };
+  confirmPopup.showMessage(tr(STR_NEW_UPDATE), versions.c_str(), options, 2, 1, onChoice);
   confirmPopup.styleAsPrompt();
   requestUpdate();
 }
@@ -132,6 +139,8 @@ void OtaUpdateActivity::render(RenderLock&&) {
     if (!drawMessagePage(renderer, {.icon = MessageIcon::Busy, .heading = tr(STR_CHECKING_UPDATE)})) {
       renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_CHECKING_UPDATE));
     }
+  } else if (state == WAITING_CONFIRMATION && metrics.optionSheet) {
+    if (confirmPopup.processRender(renderer, mappedInput)) return;
   } else if (state == WAITING_CONFIRMATION) {
     // Version info sits in the upper part of the screen so the centered
     // Cancel/Update popup doesn't cover it (same layout as ConfirmationActivity).

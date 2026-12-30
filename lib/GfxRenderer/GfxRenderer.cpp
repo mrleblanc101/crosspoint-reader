@@ -1225,7 +1225,7 @@ void GfxRenderer::fillRectDither(int x, int y, int width, int height, Color colo
     fillRectDither(x, y, width, height, color, mode);
     return;
   }
-  if (mode == DitherMode::PreserveInk && color == Color::White) return;
+  if (mode != DitherMode::Replace && color == Color::White) return;
   switch (color) {
     case Color::Clear:
       break;
@@ -1419,6 +1419,14 @@ void GfxRenderer::fillRectImpl(const int x, const int y, const int width, const 
             if (byte == byteStart) mask &= headMask;
             if (byte == byteEnd) mask &= tailMask;
             row[byte] &= static_cast<uint8_t>(~mask);
+          }
+          continue;
+        case DitherMode::ThinInk:
+          for (int byte = byteStart; byte <= byteEnd; ++byte) {
+            uint8_t mask = blackMask;
+            if (byte == byteStart) mask &= headMask;
+            if (byte == byteEnd) mask &= tailMask;
+            row[byte] |= mask;
           }
           continue;
         case DitherMode::Replace:
