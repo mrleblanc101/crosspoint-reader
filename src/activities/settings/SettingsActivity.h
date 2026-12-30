@@ -50,6 +50,8 @@ enum class SettingAction {
   ControlsSide,
   ControlsTouch,
   About,
+  SoftwareUpdate,
+  InstalledVersion,
 #if FREEINK_DEVICE_EEGO_A4
   CalibrateDisplay,
 #endif
@@ -127,13 +129,14 @@ struct SettingInfo {
   }
 };
 
-enum class ControlsGroup : uint8_t { Root, Power, Front, Side, Touch };
+// A screen of its own inside a section: the Controls groups, and General's updates.
+enum class SettingsGroup : uint8_t { Root, Power, Front, Side, Touch, SoftwareUpdate };
 
 // The rows of one SettingsSection; activating a row toggles/cycles it, opens
 // its option popup, or launches its sub-screen.
 class SettingsActivity final : public UiListActivity {
   const SettingsSection section;
-  const ControlsGroup controlsGroup;
+  const SettingsGroup group;
   std::vector<SettingInfo> settings;
 
   bool preserveQuickResumeTimeoutOn = false;
@@ -149,6 +152,8 @@ class SettingsActivity final : public UiListActivity {
   std::vector<freeink::ui::ListItem> rowItems_;
 
   void rebuildSettings();
+  void addFirmwareUpdateRows();
+  void applyNeoOrder();
   void rebuildRowItems();
   void toggleSelectedSetting();
 #if FREEINK_CAP_TOUCH
@@ -158,6 +163,7 @@ class SettingsActivity final : public UiListActivity {
   void applyThemeChange();
   void syncQuickResumeTimeoutForSleepScreen(bool sleepScreenChanged, bool quickResumeTimeoutChanged);
   static std::string settingValueText(const SettingInfo& setting);
+  static std::string connectionStatusText(SettingAction action);
 
   int listCount() const override { return static_cast<int>(settings.size()); }
   void buildScreen(UiScreen& screen) override;
@@ -168,7 +174,7 @@ class SettingsActivity final : public UiListActivity {
 
  public:
   SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsSection section,
-                   ControlsGroup controlsGroup = ControlsGroup::Root);
+                   SettingsGroup group = SettingsGroup::Root);
   void onEnter() override;
   void render(RenderLock&& lock) override;
 };

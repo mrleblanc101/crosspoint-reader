@@ -1,0 +1,9 @@
+# Regenerate from the repository root with:
+#   python3 freeink-sdk/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/messageIcons.manifest \
+#     --svgdir freeink-sdk/libs/assets/Icons/lucide/icons \
+#     --sizes 64 --out src/components/icons/messageIcons.h
+message-done = circle-check
+message-error = triangle-alert
+message-busy = refresh-cw
+message-question = circle-question-mark

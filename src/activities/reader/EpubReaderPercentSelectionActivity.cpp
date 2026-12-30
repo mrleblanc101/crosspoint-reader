@@ -210,34 +210,33 @@ void EpubReaderPercentSelectionActivity::buildPercentScreen(UiScreen& screen) {
   spec.hintLine1 = hint1;
   spec.hintLine2 = hint2;
   spec.hintLine3 = keypadHint;
-  buildSliderDialogScreen(screen, uiTarget, mappedInput, spec);
+  buildSliderDialogScreen(screen, renderer, uiTarget, mappedInput, spec);
 }
 
 void EpubReaderPercentSelectionActivity::buildKeypad(UiScreen& screen) {
   const auto& theme = screen.theme();
-  const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !mappedInput.hasTouch(), false);
   const auto frame = screen.frame().screen();
   // Button-only devices open over the slider. Match its x/width so it is fully covered.
+  // Sheets take the safe width in both states.
   const bool touch = mappedInput.hasTouch();
-  const fui::Rect bounds{touch ? fui::clampI16(safe.x) : frame.x, fui::clampI16(safe.y),
-                         touch ? fui::clampI16(safe.width) : frame.width, fui::clampI16(safe.height)};
+  const bool safeWidth = touch || UITheme::getInstance().getMetrics().optionSheet;
+  const fui::Rect bounds{safeWidth ? fui::clampI16(safe.x) : frame.x, fui::clampI16(safe.y),
+                         safeWidth ? fui::clampI16(safe.width) : frame.width, fui::clampI16(safe.height)};
   char readout[8];
   snprintf(readout, sizeof(readout), "%d%%", percent);
   uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, NOTOSANS_18_FONT_ID);
 
   auto& dialogProps = sliderDialogChrome(screen, tr(STR_GO_TO_PERCENT), readout);
 
-  const int16_t width =
-      fui::clampI16(std::min<int>(bounds.width * 3 / 4, bounds.width - metrics.optionPopupDialogSideMargin * 2));
+  const int16_t width = sliderDialogWidth(bounds);
   const int16_t gap = theme.spaceSm;
   const int16_t maxContent =
       fui::clampI16(kRows * std::max<int>(theme.rowHeight, theme.minTouchSize) + (kRows - 1) * gap);
   const int chromeHeight = fui::optionDialogHeight(screen.target(), dialogProps, width) + dialogProps.gap;
   dialogProps.contentHeight = fui::clampI16(std::min<int>(maxContent, bounds.height - chromeHeight), 0, bounds.height);
-  const auto dialog = fui::centeredRect(bounds, {width, fui::clampI16(chromeHeight + dialogProps.contentHeight)});
-  screen.frame().hit(dialog, ACTION_CHROME, 0, fui::InputTouch);
-  const auto area = fui::optionDialog(screen.frame(), dialog, dialogProps);
+  const auto area = drawSliderDialog(screen, bounds, fui::clampI16(chromeHeight + dialogProps.contentHeight),
+                                     dialogProps, ACTION_CHROME);
 
   const int16_t cellWidth = (area.width - (kColumns - 1) * gap) / kColumns;
   const int16_t cellHeight = (area.height - (kRows - 1) * gap) / kRows;

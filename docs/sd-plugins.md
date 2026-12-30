@@ -31,7 +31,7 @@ UI; without a README the row does nothing. `title`/`description` are read from
 In builds with Dessen enabled, selecting a plugin with an `app.bin` runs the
 app. The app takes precedence over the catalog and README. A plugin with
 `"home": true` in its `manifest.json` can be selected in
-**Settings → Display → Home Launcher**.
+**Settings → Display → Home Launcher** (**Appearance** in the Neo theme).
 CrossPoint opens its built-in Home when the selected launcher is unavailable,
 is being installed, fails to load, or Plugins is disabled. To leave a custom
 launcher, hold Back for one second, or on touch devices long-press the top-left

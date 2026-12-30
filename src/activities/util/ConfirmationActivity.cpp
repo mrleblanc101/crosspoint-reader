@@ -30,7 +30,7 @@ void ConfirmationActivity::onEnter() {
     setResult(std::move(res));
     finish();
   });
-  confirmPopup.styleAsPrompt();
+  confirmPopup.styleAsPage(MessageIcon::Question);
 
   requestUpdate(true);
 }

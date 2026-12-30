@@ -35,6 +35,7 @@ constexpr ThemeMetrics values = [] {
   v.listSwitches = true;
   v.outlinedButtons = true;
   v.optionSheet = true;
+  v.messagePages = true;
   v.pageFooterHeight = 56;
   return v;
 }();

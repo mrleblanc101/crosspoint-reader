@@ -14,10 +14,13 @@
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#include "FilesOptionsActivity.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "activities/settings/SettingsSection.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/CatalogScreens.h"
 #include "components/PageFooter.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -208,6 +211,9 @@ void FileBrowserActivity::prewarmRowGlyphs(const int start) {
 
 void FileBrowserActivity::onEnter() {
   UiListActivity::onEnter();
+  app.on(
+      ACTION_OPTIONS,
+      [](const fui::ActionEvent&, void* user) { static_cast<FileBrowserActivity*>(user)->openOptions(); }, this);
 
   fileNameBuffer = makeUniqueNoThrow<char[]>(NAME_BUFFER_SIZE);
   if (!fileNameBuffer) {
@@ -621,6 +627,11 @@ std::string getFileExtension(const std::string& filename) {
 
 void FileBrowserActivity::buildScreen(UiScreen& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
+  if (hasOptionsButton()) {
+    // In place of drawChrome()'s header, which cannot take a button.
+    catalogScreenHeader(screen, renderer, titleText().c_str(),
+                        CatalogHeaderButton{fui::bitmapFromIcon(icon_settings_32), ACTION_OPTIONS});
+  }
   screen.setContentMarginFromScreen(fullWidthContentMargin());
 
   // Full path band at the bottom: separator on top, left-truncated so the
@@ -702,17 +713,43 @@ void FileBrowserActivity::buildScreen(UiScreen& screen) {
   screen.list(props);
 }
 
+bool FileBrowserActivity::hasOptionsButton() const { return mode == Mode::Books && filesOptionsInHeader(); }
+
+std::string FileBrowserActivity::titleText() const {
+  if (mode == Mode::PickFirmware) return tr(STR_SELECT_FIRMWARE_FILE);
+  return basepath == "/" ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1);
+}
+
+void FileBrowserActivity::openOptions() {
+  app.clearTapFlash();
+  auto options = makeUniqueNoThrow<FilesOptionsActivity>(renderer, mappedInput);
+  if (!options) {
+    LOG_ERR("FileBrowser", "OOM: files options");
+    return;
+  }
+  startActivityForResult(std::move(options), [this, hiddenShown = SETTINGS.showHiddenFiles](const ActivityResult&) {
+    // Extensions are read while drawing; only hidden files change the list.
+    if (SETTINGS.showHiddenFiles == hiddenShown) {
+      requestUpdate();
+      return;
+    }
+    RenderLock lock(*this);
+    const std::string selected = nav.selected >= 0 && nav.selected < listCount() ? files[nav.selected] : "";
+    loadFiles();
+    nav.selected = static_cast<int>(findEntry(selected));
+    nav.follow(listCount());
+    lock.unlock();
+    requestUpdate();
+  });
+}
+
 void FileBrowserActivity::drawChrome() {
+  if (hasOptionsButton()) return;
   const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getInstance().getMetrics();
-
-  std::string folderName =
-      (mode == Mode::PickFirmware)
-          ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
-          : ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1));
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
-  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, folderName.c_str());
+  GUI.drawHeader(renderer, Rect{0, metrics.topPadding, pageWidth, metrics.headerHeight}, titleText().c_str());
 }
 
 void FileBrowserActivity::drawFooter() {

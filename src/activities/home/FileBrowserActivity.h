@@ -69,6 +69,12 @@ class FileBrowserActivity final : public UiListActivity {
   bool usesPageFooter() const override { return false; }
   void activateSelected();
 
+  // Neo on touch readers: the header carries a gear that opens the Files options.
+  static constexpr freeink::ui::ActionId ACTION_OPTIONS = ACTION_USER;
+  bool hasOptionsButton() const;
+  std::string titleText() const;
+  void openOptions();
+
   // Data loading
   void loadFiles();
   size_t findEntry(const std::string& name) const;

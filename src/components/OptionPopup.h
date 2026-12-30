@@ -9,6 +9,8 @@
 
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "components/MessagePage.h"
+#include "components/SheetStyle.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/navIcons.h"
@@ -188,6 +190,12 @@ class OptionPopup {
     fui::Frame<INTERACTION_CAPACITY> frame(target, device, noInput, interactions);
 
     const auto& metrics = UITheme::getInstance().getMetrics();
+    if (pageIcon != MessageIcon::None && metrics.messagePages && ownedStrings.size() <= size_t{MAX_PAGE_OPTIONS}) {
+      renderPage(renderer, frame);
+      interactions.publish();
+      uiReady = true;
+      return;
+    }
     const int count = static_cast<int>(ownedStrings.size());
     fui::DialogOption options[MAX_VISIBLE_OPTIONS];
 
@@ -325,6 +333,12 @@ class OptionPopup {
     currentOption = NO_CURRENT_OPTION;
     prompt = true;
   }
+  // As styleAsPrompt(), for a host with nothing else on screen: themes with
+  // message pages fill it with the icon, the question and the buttons.
+  void styleAsPage(const MessageIcon icon) {
+    styleAsPrompt();
+    pageIcon = icon;
+  }
   bool isActive() const { return active; }
   const char* optionLabel(int index) const { return ownedStrings[index].c_str(); }
 
@@ -338,15 +352,48 @@ class OptionPopup {
  private:
   // The render window and touch table only hold rows visible on screen.
   static constexpr int MAX_VISIBLE_OPTIONS = 16;
+  static constexpr int MAX_PAGE_OPTIONS = 3;
   static constexpr size_t INTERACTION_CAPACITY = MAX_VISIBLE_OPTIONS + 1;
   static constexpr freeink::ui::ActionId ACTION_OPTION = 1;
   static constexpr freeink::ui::ActionId ACTION_CHROME = 2;
 
-  static constexpr int16_t SHEET_SIDE_PADDING = 24;
-  static constexpr int16_t SHEET_HANDLE_TOP = 18;
-  static constexpr int16_t SHEET_CONTENT_TOP = 44;
   // A selected row's fill reaches this far past the text, which lines up with the title.
   static constexpr int16_t SHEET_ROW_OUTSET = 12;
+
+  // The last option is the one the question is about.
+  void renderPage(const GfxRenderer& renderer, freeink::ui::Frame<INTERACTION_CAPACITY>& frame) const {
+    namespace fui = freeink::ui;
+    using namespace message_page;
+    fui::DrawTarget& target = frame.target();
+    const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
+    fui::Rect page = fui::makeRect(safe.x, safe.y, safe.width, safe.height);
+    // Taps beside the buttons do nothing: there is no screen behind to go back to.
+    frame.hit(frame.screen(), ACTION_CHROME, 0, fui::InputTouch);
+    target.fill(page, fui::Paint::solid(fui::Color::White));
+
+    const int count = static_cast<int>(ownedStrings.size());
+    const int width = page.width - 2 * SIDE_PADDING;
+    const int halfWidth = (width - BUTTON_GAP) / 2;
+    const auto fitsHalf = [&](const std::string& label) {
+      constexpr int LABEL_PADDING = 24;
+      return target.measureText(fui::GfxRendererTarget::FONT_BODY, label.c_str(), fui::TextStyle{}).width <=
+             halfWidth - LABEL_PADDING;
+    };
+    const bool sideBySide = count == 2 && fitsHalf(ownedStrings[0]) && fitsHalf(ownedStrings[1]);
+    const int rows = sideBySide ? 1 : count;
+    const int top = page.bottom() - SIDE_PADDING - rows * BUTTON_HEIGHT - (rows - 1) * BUTTON_GAP;
+    const int selected = focus_highlight::visible() ? selectedIndex.load() : -1;
+    for (int i = 0; i < count; ++i) {
+      const int x = page.x + SIDE_PADDING + (sideBySide ? i * (halfWidth + BUTTON_GAP) : 0);
+      const int y = top + (sideBySide ? 0 : i * (BUTTON_HEIGHT + BUTTON_GAP));
+      const fui::Rect rect = fui::makeRect(x, y, sideBySide ? halfWidth : width, BUTTON_HEIGHT);
+      frame.hit(rect, ACTION_OPTION, i, fui::InputTouch);
+      drawButton(target, rect, ownedStrings[i].c_str(), i == count - 1, i == selected);
+    }
+
+    page.height = fui::clampI16(top - page.y);
+    drawContent(target, page, MessagePage{pageIcon, title.c_str(), headline.c_str()});
+  }
 
   static void applySheetStyle(freeink::ui::OptionDialogProps& props, const freeink::ui::ThemeTokens& theme,
                               const bool rows) {
@@ -375,17 +422,6 @@ class OptionPopup {
       props.buttonStyles.focused = props.buttonStyles.selected;
     }
     props.buttonStyles.active = props.buttonStyles.normal;
-  }
-
-  static void drawSheetFrame(freeink::ui::DrawTarget& target, const freeink::ui::Rect rect) {
-    namespace fui = freeink::ui;
-    constexpr int16_t HANDLE_WIDTH = 72;
-    constexpr int16_t HANDLE_HEIGHT = 5;
-    const fui::Paint ink = fui::Paint::solid(fui::Color::Black);
-    target.fill(fui::Rect{rect.x, rect.y, rect.width, 2}, ink);
-    target.fill(
-        fui::makeRect(rect.x + (rect.width - HANDLE_WIDTH) / 2, rect.y + SHEET_HANDLE_TOP, HANDLE_WIDTH, HANDLE_HEIGHT),
-        ink, 2);
   }
 
   // Other themes mark the option in use by its highlight only. Touch readers hide
@@ -462,6 +498,7 @@ class OptionPopup {
     onSelectCallback = std::move(onSelect);
     message.clear();
     prompt = false;
+    pageIcon = MessageIcon::None;
     uiReady = false;
     active = count > 0;
   }
@@ -474,6 +511,7 @@ class OptionPopup {
   std::atomic<int> selectedIndex{0};
   int currentOption = NO_CURRENT_OPTION;
   bool prompt = false;
+  MessageIcon pageIcon = MessageIcon::None;
   // Only rendering moves the viewport; input queues scroll/follow requests.
   mutable int firstOption = 0;
   mutable std::atomic<int> visibleOptions{1};

@@ -11,6 +11,7 @@
 #include <WiFi.h>
 
 #include <algorithm>
+#include <bit>
 #include <cstdio>
 #include <cstring>
 
@@ -28,6 +29,7 @@
 #if CROSSPOINT_DESSEN_APPS
 #include "util/HomeApps.h"
 #endif
+#include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
 #include "OtaUpdateActivity.h"
@@ -38,8 +40,10 @@
 #include "StatusBarSettingsActivity.h"
 #include "TapZonesSettingsActivity.h"
 #include "TextSettingsActivity.h"
+#include "WifiCredentialStore.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
+#include "activities/util/KeyboardLayoutSet.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
@@ -70,6 +74,19 @@ bool showOnDevice(const SettingInfo& setting) {
 // End = not a row here: other categories (KOReader Sync, Status Bar, ...)
 // only group the web UI; their rows live on their own sub-screens.
 SettingsSection sectionFor(const SettingInfo& setting) {
+  const auto field = setting.valuePtr;
+  if (neoSettingsGroups()) {
+    if (field == &CrossPointSettings::sleepScreen || field == &CrossPointSettings::sleepScreenCoverMode ||
+        field == &CrossPointSettings::sleepScreenCoverFilter || field == &CrossPointSettings::quickResumeSleepScreen ||
+        field == &CrossPointSettings::frontlightRestoreOnWake || field == &CrossPointSettings::sleepTimeoutMinutes) {
+      return SettingsSection::Sleep;
+    }
+    if (field == &CrossPointSettings::refreshFrequency) return SettingsSection::Reader;
+    // Touch readers have these behind the gear in Files (FilesOptionsActivity).
+    if (field == &CrossPointSettings::showHiddenFiles || field == &CrossPointSettings::showFileExtensions) {
+      return filesOptionsInHeader() ? SettingsSection::End : SettingsSection::Library;
+    }
+  }
   if (setting.valuePtr == &CrossPointSettings::libraryUseMetadata ||
       setting.valuePtr == &CrossPointSettings::libraryRecentOpenedOnly ||
       setting.valuePtr == &CrossPointSettings::removeReadBooksFromRecents ||
@@ -85,30 +102,32 @@ SettingsSection sectionFor(const SettingInfo& setting) {
 }
 
 // The shared long-press setting deliberately appears in both button groups.
-bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group) {
+bool belongsToControlsGroup(const SettingInfo& setting, SettingsGroup group) {
   const auto field = setting.valuePtr;
   const bool power =
       setting.key && (std::strcmp(setting.key, "shortPwrBtn") == 0 || std::strcmp(setting.key, "doublePwrBtn") == 0);
   const bool menu = setting.key && std::strcmp(setting.key, "longPressMenuFunction") == 0;
   const bool shared = field == &CrossPointSettings::longPressButtonBehavior;
   switch (group) {
-    case ControlsGroup::Power:
+    case SettingsGroup::Power:
       return power;
-    case ControlsGroup::Front:
+    case SettingsGroup::Front:
       return shared || menu || field == &CrossPointSettings::frontButtonFollowOrientation ||
              field == &CrossPointSettings::backShortToFileBrowser;
-    case ControlsGroup::Side:
+    case SettingsGroup::Side:
       return shared || field == &CrossPointSettings::sideButtonLayout ||
              field == &CrossPointSettings::sideButtonFollowOrientation;
-    case ControlsGroup::Touch:
+    case SettingsGroup::Touch:
       return field == &CrossPointSettings::touchReaderControls || field == &CrossPointSettings::nextPageSwipe ||
              field == &CrossPointSettings::prevPageSwipe || field == &CrossPointSettings::menuSwipeUp ||
              field == &CrossPointSettings::edgeLightSwipes;
-    case ControlsGroup::Root:
-      return !belongsToControlsGroup(setting, ControlsGroup::Power) &&
-             !belongsToControlsGroup(setting, ControlsGroup::Front) &&
-             !belongsToControlsGroup(setting, ControlsGroup::Side) &&
-             !belongsToControlsGroup(setting, ControlsGroup::Touch);
+    case SettingsGroup::Root:
+      return !belongsToControlsGroup(setting, SettingsGroup::Power) &&
+             !belongsToControlsGroup(setting, SettingsGroup::Front) &&
+             !belongsToControlsGroup(setting, SettingsGroup::Side) &&
+             !belongsToControlsGroup(setting, SettingsGroup::Touch);
+    case SettingsGroup::SoftwareUpdate:
+      break;
   }
   return false;
 }
@@ -117,7 +136,41 @@ bool belongsToControlsGroup(const SettingInfo& setting, ControlsGroup group) {
 constexpr size_t EXTRA_ROWS_PER_SECTION = 6;
 }  // namespace
 
+void SettingsActivity::addFirmwareUpdateRows() {
+  settings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
+  settings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
+}
+
+// Design v1's order where it differs from the shared list's.
+void SettingsActivity::applyNeoOrder() {
+  const auto find = [this](uint8_t CrossPointSettings::* field) {
+    return std::find_if(settings.begin(), settings.end(),
+                        [field](const SettingInfo& setting) { return setting.valuePtr == field; });
+  };
+  if (section == SettingsSection::Sleep) {
+    const auto timeout = find(&CrossPointSettings::sleepTimeoutMinutes);
+    if (timeout != settings.end()) std::rotate(settings.begin(), timeout, timeout + 1);
+  } else if (section == SettingsSection::Display) {
+    const auto battery = find(&CrossPointSettings::hideBatteryPercentage);
+    if (battery != settings.end()) std::rotate(battery, battery + 1, settings.end());
+  } else if (section == SettingsSection::Reader) {
+    const auto refresh = find(&CrossPointSettings::refreshFrequency);
+    const auto images = find(&CrossPointSettings::imageRendering);
+    if (refresh < images && images != settings.end()) std::rotate(refresh, refresh + 1, images + 1);
+  }
+}
+
 void SettingsActivity::rebuildSettings() {
+  const bool neo = neoSettingsGroups();
+  if (group == SettingsGroup::SoftwareUpdate) {
+    settings.clear();
+    settings.reserve(EXTRA_ROWS_PER_SECTION);
+    settings.push_back(SettingInfo::Action(StrId::STR_VERSION, SettingAction::InstalledVersion));
+    addFirmwareUpdateRows();
+    rebuildRowItems();
+    return;
+  }
+
   // Pick up any fonts uploaded/deleted over the web server since the last
   // reader activity ran — otherwise the font-family picker shows stale list.
   sdFontSystem.refreshIfDirty();
@@ -131,7 +184,7 @@ void SettingsActivity::rebuildSettings() {
 
   const auto include = [this](const SettingInfo& setting) {
     return sectionFor(setting) == section && showOnDevice(setting) &&
-           (section != SettingsSection::Controls || belongsToControlsGroup(setting, controlsGroup));
+           (section != SettingsSection::Controls || belongsToControlsGroup(setting, group));
   };
   const size_t count = std::count_if(all.begin(), all.end(), include);
   settings.clear();
@@ -148,42 +201,43 @@ void SettingsActivity::rebuildSettings() {
   addAction(SettingsSection::Display, StrId::STR_HOME_LAUNCHER, SettingAction::HomeApp);
 #endif
   addAction(SettingsSection::Reader, StrId::STR_TEXT_SETTINGS, SettingAction::TextSettings);
-  addAction(SettingsSection::Reader, StrId::STR_MANAGE_FONTS, SettingAction::DownloadFonts);
+  // Neo has the font manager in Apps, under Manage.
+  if (!neo) addAction(SettingsSection::Reader, StrId::STR_MANAGE_FONTS, SettingAction::DownloadFonts);
   if (section == SettingsSection::Controls) {
     // Remapping assigns four roles to four distinct physical front keys.
     const bool canRemapFront = !BoardConfig::hasTouch() && BoardConfig::hasHorizontalKeys();
-    if (controlsGroup == ControlsGroup::Root) {
+    if (group == SettingsGroup::Root) {
 #if FREEINK_CAP_TOUCH
       if (BoardConfig::hasHomeKey()) {
         addAction(section, StrId::STR_HOME_BUTTON, SettingAction::HomeButton);
       }
 #endif
-      const auto addGroup = [&](ControlsGroup group, StrId title, SettingAction action) {
+      const auto addGroup = [&](SettingsGroup group, StrId title, SettingAction action) {
         if (std::any_of(all.begin(), all.end(),
                         [&](const SettingInfo& setting) {
                           return sectionFor(setting) == section && showOnDevice(setting) &&
                                  belongsToControlsGroup(setting, group);
                         }) ||
-            (group == ControlsGroup::Front && canRemapFront)) {
+            (group == SettingsGroup::Front && canRemapFront)) {
           addAction(section, title, action);
         }
       };
-      addGroup(ControlsGroup::Power, StrId::STR_POWER_BUTTON, SettingAction::ControlsPower);
+      addGroup(SettingsGroup::Power, StrId::STR_POWER_BUTTON, SettingAction::ControlsPower);
       if (!BoardConfig::hasTouch()) {
-        addGroup(ControlsGroup::Front, StrId::STR_FRONT_BUTTONS, SettingAction::ControlsFront);
+        addGroup(SettingsGroup::Front, StrId::STR_FRONT_BUTTONS, SettingAction::ControlsFront);
       }
-      addGroup(ControlsGroup::Side, StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSide);
-      addGroup(ControlsGroup::Touch, StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTouch);
-    } else if (controlsGroup == ControlsGroup::Front && canRemapFront) {
+      addGroup(SettingsGroup::Side, StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSide);
+      addGroup(SettingsGroup::Touch, StrId::STR_TAPS_AND_GESTURES, SettingAction::ControlsTouch);
+    } else if (group == SettingsGroup::Front && canRemapFront) {
       addAction(section, StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons);
     }
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS
-    if (controlsGroup == ControlsGroup::Side) {
+    if (group == SettingsGroup::Side) {
       addAction(section, StrId::STR_SHORTCUT_BUTTON, SettingAction::ShortcutButton);
     }
 #endif
 #if FREEINK_CAP_TOUCH
-    if (controlsGroup == ControlsGroup::Touch && BoardConfig::hasTouch()) {
+    if (group == SettingsGroup::Touch && BoardConfig::hasTouch()) {
       addAction(section, StrId::STR_TAP_ZONES, SettingAction::TapZones);
     }
 #endif
@@ -199,7 +253,7 @@ void SettingsActivity::rebuildSettings() {
     if (isUiTheme) addAction(SettingsSection::Display, StrId::STR_UI_FONT, SettingAction::UiFont);
   }
 
-  if (section == SettingsSection::Controls && controlsGroup == ControlsGroup::Front) {
+  if (section == SettingsSection::Controls && group == SettingsGroup::Front) {
     for (const char* key : {"longPressButtonBehavior", "longPressMenuFunction"}) {
       const auto row = std::find_if(settings.begin(), settings.end(), [key](const SettingInfo& setting) {
         return setting.key && std::strcmp(setting.key, key) == 0;
@@ -207,6 +261,8 @@ void SettingsActivity::rebuildSettings() {
       if (row != settings.end()) std::rotate(row, row + 1, settings.end());
     }
   }
+
+  if (neo) applyNeoOrder();
 
 #if FREEINK_DEVICE_EEGO_A4
   if (BoardConfig::isEegoA4()) {
@@ -219,9 +275,10 @@ void SettingsActivity::rebuildSettings() {
     addAction(SettingsSection::General, StrId::STR_CLOCK, SettingAction::ClockSettings);
   }
   addAction(SettingsSection::Reader, StrId::STR_CUSTOMISE_STATUS_BAR, SettingAction::CustomiseStatusBar);
-  addAction(SettingsSection::Reader, StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
+  if (!neo) addAction(SettingsSection::Reader, StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
 
   addAction(SettingsSection::Library, StrId::STR_LIBRARY_REBUILD, SettingAction::RefreshLibrary);
+  if (neo) addAction(SettingsSection::Library, StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache);
 
   addAction(SettingsSection::Network, StrId::STR_WIFI_NETWORKS, SettingAction::Network);
   if (bleturner::status().compiledIn) {
@@ -235,17 +292,20 @@ void SettingsActivity::rebuildSettings() {
   // asset isn't published yet just report no update available. The Picco's
   // stock layout has one app slot (partitions_picco.csv), so it cannot update
   // itself either way.
-  if (!BoardConfig::isPicco()) {
-    addAction(SettingsSection::General, StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates);
-    addAction(SettingsSection::General, StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate);
+  if (!BoardConfig::isPicco() && section == SettingsSection::General) {
+    if (neo) {
+      addAction(section, StrId::STR_SOFTWARE_UPDATE, SettingAction::SoftwareUpdate);
+    } else {
+      addFirmwareUpdateRows();
+    }
   }
   addAction(SettingsSection::General, StrId::STR_ABOUT, SettingAction::About);
   rebuildRowItems();
 }
 
 SettingsActivity::SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                   const SettingsSection section, const ControlsGroup controlsGroup)
-    : UiListActivity("Settings", renderer, mappedInput), section(section), controlsGroup(controlsGroup) {}
+                                   const SettingsSection section, const SettingsGroup group)
+    : UiListActivity("Settings", renderer, mappedInput), section(section), group(group) {}
 
 void SettingsActivity::onEnter() {
   UiListActivity::onEnter();
@@ -254,6 +314,12 @@ void SettingsActivity::onEnter() {
       SETTINGS.quickResumeSleepScreen == CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_AFTER_TIMEOUT;
   quickResumeTimeoutAutoEnabled = false;
   syncQuickResumeTimeoutForSleepScreen(/*sleepScreenChanged=*/true, /*quickResumeTimeoutChanged=*/false);
+
+  if (section == SettingsSection::Network && neoSettingsGroups()) {
+    // Not loaded at boot; the Wi-Fi row names the saved network.
+    RenderLock lock(*this);
+    WIFI_STORE.loadFromFile();
+  }
 
   rebuildSettings();
 }
@@ -275,19 +341,21 @@ void SettingsActivity::rebuildRowItems() {
 }
 
 const char* SettingsActivity::headerTitle() const {
-  switch (controlsGroup) {
-    case ControlsGroup::Power:
+  switch (group) {
+    case SettingsGroup::Power:
       return tr(STR_POWER_BUTTON);
-    case ControlsGroup::Front:
+    case SettingsGroup::Front:
       return tr(STR_FRONT_BUTTONS);
-    case ControlsGroup::Side:
+    case SettingsGroup::Side:
       return tr(STR_SIDE_BUTTONS);
-    case ControlsGroup::Touch:
+    case SettingsGroup::Touch:
       return tr(STR_TAPS_AND_GESTURES);
-    case ControlsGroup::Root:
+    case SettingsGroup::SoftwareUpdate:
+      return tr(STR_SOFTWARE_UPDATE);
+    case SettingsGroup::Root:
       break;
   }
-  return I18N.get(SETTINGS_SECTION_TITLES[static_cast<size_t>(section)]);
+  return I18N.get(settingsSectionTitle(section));
 }
 
 void SettingsActivity::activateIndex(const int index) {
@@ -364,7 +432,14 @@ void SettingsActivity::toggleSelectedSetting() {
         syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
         SETTINGS.saveToFile();
         rebuildSettings();
-        if (SETTINGS.uiTheme != previousTheme) applyThemeChange();
+        if (SETTINGS.uiTheme != previousTheme) {
+          applyThemeChange();
+          // The rows around it differ between Neo and the other themes.
+          const auto row = std::find_if(settings.begin(), settings.end(), [](const SettingInfo& setting) {
+            return setting.nameId == StrId::STR_UI_THEME;
+          });
+          if (row != settings.end()) moveSelectionTo(static_cast<int>(row - settings.begin()));
+        }
       };
       if (!setting.enumStringValues.empty()) {
         optionPopup.show(setting.nameId, setting.enumStringValues, cur, std::move(onSelect));
@@ -391,28 +466,32 @@ void SettingsActivity::toggleSelectedSetting() {
       case SettingAction::ControlsPower:
       case SettingAction::ControlsFront:
       case SettingAction::ControlsSide:
-      case SettingAction::ControlsTouch: {
-        ControlsGroup group = ControlsGroup::Root;
+      case SettingAction::ControlsTouch:
+      case SettingAction::SoftwareUpdate: {
+        SettingsGroup target = SettingsGroup::Root;
         switch (setting.action) {
           case SettingAction::ControlsPower:
-            group = ControlsGroup::Power;
+            target = SettingsGroup::Power;
             break;
           case SettingAction::ControlsFront:
-            group = ControlsGroup::Front;
+            target = SettingsGroup::Front;
             break;
           case SettingAction::ControlsSide:
-            group = ControlsGroup::Side;
+            target = SettingsGroup::Side;
             break;
           case SettingAction::ControlsTouch:
-            group = ControlsGroup::Touch;
+            target = SettingsGroup::Touch;
+            break;
+          case SettingAction::SoftwareUpdate:
+            target = SettingsGroup::SoftwareUpdate;
             break;
           default:
-            break;  // Only the four group actions reach this branch.
+            break;  // Only the group actions reach this branch.
         }
         // The activity stack owns the child until Back returns to this menu.
-        auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, SettingsSection::Controls, group);
+        auto activity = makeUniqueNoThrow<SettingsActivity>(renderer, mappedInput, section, target);
         if (!activity) {
-          LOG_ERR("SET", "OOM: Controls settings (%u bytes)", static_cast<unsigned>(sizeof(SettingsActivity)));
+          LOG_ERR("SET", "OOM: settings group (%u bytes)", static_cast<unsigned>(sizeof(SettingsActivity)));
           return;
         }
         startActivityForResult(std::move(activity), [this](const ActivityResult&) { requestUpdate(); });
@@ -653,6 +732,7 @@ void SettingsActivity::toggleSelectedSetting() {
           LOG_ERR("SETTINGS", "OOM: AboutActivity");
         }
         break;
+      case SettingAction::InstalledVersion:  // shows the version, nothing to open
       case SettingAction::None:
         // Do nothing
         break;
@@ -724,6 +804,22 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
     const char* name = sdFontSystem.activeUiFontName();
     return name[0] == '\0' ? tr(STR_DEFAULT_VALUE) : name;
   }
+  if (setting.action == SettingAction::InstalledVersion) return CROSSPOINT_VERSION;
+  if (neoSettingsGroups()) {
+    switch (setting.action) {
+      case SettingAction::Language:
+        return I18N.getLanguageName(I18N.getLanguage());
+      case SettingAction::KeyboardLayouts:
+        return std::to_string(std::popcount(keyboard_layouts::enabled()));
+      case SettingAction::ClockSettings: {
+        char time[10];
+        if (!SETTINGS.clockHasBeenSynced) return tr(STR_NOT_SET);
+        return halClock.formatTime(time, sizeof(time), SETTINGS.clockFormat == 1) ? time : "";
+      }
+      default:
+        break;
+    }
+  }
   if (setting.action == SettingAction::Plugins) return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);
 #if CROSSPOINT_DESSEN_APPS
   if (setting.action == SettingAction::HomeApp) {
@@ -768,12 +864,31 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   return "";
 }
 
+// Second line of Neo's Connectivity rows; empty for the other rows.
+std::string SettingsActivity::connectionStatusText(const SettingAction action) {
+  switch (action) {
+    case SettingAction::Network: {
+      // The radio is off on this screen: name the network it joins next.
+      std::string ssid = WIFI_STORE.getLastConnectedSsid();
+      if (!ssid.empty()) return ssid;
+      return WIFI_STORE.getCredentialCount() == 0 ? tr(STR_NOT_SET) : "";
+    }
+    case SettingAction::Bluetooth:
+      return SETTINGS.ble.enabled ? tr(STR_STATE_ON) : tr(STR_STATE_OFF);
+    case SettingAction::KOReaderSync:
+      return KOREADER_STORE.hasCredentials() ? KOREADER_STORE.getUsername() : tr(STR_NOT_SET);
+    default:
+      return "";
+  }
+}
+
 void SettingsActivity::buildScreen(UiScreen& screen) {
   screen.setContentMarginFromScreen(fullWidthContentMargin());
 
   // rowItems_ (label/actionValue) was built by rebuildRowItems(); only the
   // live value text needs refreshing here, by assigning into the existing
   // rowValues_ strings (no vector growth).
+  const bool neoConnectivity = section == SettingsSection::Network && neoSettingsGroups();
   for (size_t i = 0; i < settings.size(); i++) {
     const auto& setting = settings[i];
     const auto labels = setting.enumLabels();
@@ -784,10 +899,15 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
       const bool checked = setting.valuePtr ? SETTINGS.*(setting.valuePtr) != 0 : setting.valueGetter() != 0;
       rowValues_[i].clear();
       GUI.setCheckboxRow(rowItems_[i], checked);
+    } else if (neoConnectivity && setting.action != SettingAction::Plugins) {
+      rowValues_[i] = connectionStatusText(setting.action);
+      rowItems_[i].subtitle = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
+      GUI.setNavigationRow(rowItems_[i]);
     } else {
       rowValues_[i] = settingValueText(setting);
       rowItems_[i].value = rowValues_[i].empty() ? nullptr : rowValues_[i].c_str();
-      if (setting.type == SettingType::ACTION) GUI.setNavigationRow(rowItems_[i]);
+      if (setting.type == SettingType::ACTION && setting.action != SettingAction::InstalledVersion)
+        GUI.setNavigationRow(rowItems_[i]);
     }
   }
 
@@ -795,6 +915,7 @@ void SettingsActivity::buildScreen(UiScreen& screen) {
   props.items = rowItems_.data();
   props.count = static_cast<uint16_t>(rowItems_.size());
   props.action = ACTION_ROW;
+  if (neoConnectivity) props.rowHeight = 72;
   props.valueInset = 8;  // air between the value and the row edge
   // Touch uses the standard list sizing, as in Bluetooth; buttons keep compact labels.
   // maxLines also marks smallText as explicit so the list does not replace it with bodyText.

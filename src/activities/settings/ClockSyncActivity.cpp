@@ -12,6 +12,7 @@
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/MessagePage.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -111,30 +112,49 @@ void ClockSyncActivity::render(RenderLock&&) {
 
   const int midY = pageHeight / 2;
 
+  MessagePage page;
   switch (state) {
     case SYNCING:
-      renderer.drawCenteredText(UI_12_FONT_ID, midY, tr(STR_CLOCK_SYNCING));
+      page = {.icon = MessageIcon::Busy, .heading = tr(STR_CLOCK_SYNCING)};
       break;
-    case SUCCESS: {
-      renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNC_OK), true, EpdFontFamily::BOLD);
-      if (syncedTime[0] != '\0') {
-        // Sized for the label in any language: STR_CURRENT_TIME is 26 bytes in
-        // Russian (UTF-8 Cyrillic is 2 bytes per letter) versus 13 in English,
-        // plus a separator and up to "08:56 PM".
-        char line[64];
-        snprintf(line, sizeof(line), "%s %s", tr(STR_CURRENT_TIME), syncedTime);
-        renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, line);
-      }
+    case SUCCESS:
+      page = {.icon = MessageIcon::Done, .heading = tr(STR_CLOCK_SYNC_OK), .body = syncedTime};
       break;
-    }
     case NO_WIFI:
-      renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNC_NO_WIFI), true, EpdFontFamily::BOLD);
-      renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, tr(STR_CLOCK_SYNC_NO_WIFI_HINT));
+      page = {
+          .icon = MessageIcon::Error, .heading = tr(STR_CLOCK_SYNC_NO_WIFI), .body = tr(STR_CLOCK_SYNC_NO_WIFI_HINT)};
       break;
     case FAILED:
-      renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNC_FAIL), true, EpdFontFamily::BOLD);
-      renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, tr(STR_CHECK_SERIAL_OUTPUT));
+      page = {.icon = MessageIcon::Error, .heading = tr(STR_CLOCK_SYNC_FAIL), .body = tr(STR_CHECK_SERIAL_OUTPUT)};
       break;
+  }
+  if (state != SYNCING) page.action = tr(STR_DONE);
+  if (!drawMessagePage(renderer, page)) {
+    switch (state) {
+      case SYNCING:
+        renderer.drawCenteredText(UI_12_FONT_ID, midY, tr(STR_CLOCK_SYNCING));
+        break;
+      case SUCCESS: {
+        renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNC_OK), true, EpdFontFamily::BOLD);
+        if (syncedTime[0] != '\0') {
+          // Sized for the label in any language: STR_CURRENT_TIME is 26 bytes in
+          // Russian (UTF-8 Cyrillic is 2 bytes per letter) versus 13 in English,
+          // plus a separator and up to "08:56 PM".
+          char line[64];
+          snprintf(line, sizeof(line), "%s %s", tr(STR_CURRENT_TIME), syncedTime);
+          renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, line);
+        }
+        break;
+      }
+      case NO_WIFI:
+        renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNC_NO_WIFI), true, EpdFontFamily::BOLD);
+        renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, tr(STR_CLOCK_SYNC_NO_WIFI_HINT));
+        break;
+      case FAILED:
+        renderer.drawCenteredText(UI_12_FONT_ID, midY - 20, tr(STR_CLOCK_SYNC_FAIL), true, EpdFontFamily::BOLD);
+        renderer.drawCenteredText(UI_10_FONT_ID, midY + 10, tr(STR_CHECK_SERIAL_OUTPUT));
+        break;
+    }
   }
 
   if (state != SYNCING) {

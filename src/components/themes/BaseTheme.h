@@ -132,6 +132,7 @@ struct ThemeMetrics {
   bool listSwitches = false;     // on/off rows show a switch instead of a checkbox
   bool outlinedButtons = false;  // outlined at rest, solid ink when selected
   bool optionSheet = false;      // option popups rise from the bottom edge
+  bool messagePages = false;     // messages and confirmations fill the screen: icon, heading, buttons
   int pageFooterHeight = 0;      // bar with page chevrons under lists that overflow, 0 = scroll indicator
 };
 

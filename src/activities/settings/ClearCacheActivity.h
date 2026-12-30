@@ -23,6 +23,7 @@ class ClearCacheActivity final : public Activity {
 
   void goBack() { finish(); }
 
+  bool warningDrawn = false;
   int clearedCount = 0;
   int failedCount = 0;
   OptionPopup confirmPopup;

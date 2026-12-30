@@ -10,6 +10,7 @@
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "components/MessagePage.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/WifiPowerSaveGuard.h"
@@ -89,17 +90,33 @@ void KOReaderAuthActivity::render(RenderLock&&) {
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = (pageHeight - height) / 2;
 
+  MessagePage page;
   if (state == AUTHENTICATING) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, statusMessage.c_str());
+    page = {.icon = MessageIcon::Busy, .heading = statusMessage.c_str()};
   } else if (state == SUCCESS) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top,
-                              mode == Mode::SIGN_UP ? tr(STR_ACCOUNT_CREATED) : tr(STR_AUTH_SUCCESS), true,
-                              EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, top + height + 10, tr(STR_SYNC_READY));
+    page = {.icon = MessageIcon::Done,
+            .heading = mode == Mode::SIGN_UP ? tr(STR_ACCOUNT_CREATED) : tr(STR_AUTH_SUCCESS),
+            .body = tr(STR_SYNC_READY),
+            .action = tr(STR_DONE)};
   } else if (state == FAILED) {
-    renderer.drawCenteredText(UI_10_FONT_ID, top, mode == Mode::SIGN_UP ? tr(STR_SIGNUP_FAILED) : tr(STR_AUTH_FAILED),
-                              true, EpdFontFamily::BOLD);
-    renderer.drawCenteredText(UI_10_FONT_ID, top + height + 10, errorMessage.c_str());
+    page = {.icon = MessageIcon::Error,
+            .heading = mode == Mode::SIGN_UP ? tr(STR_SIGNUP_FAILED) : tr(STR_AUTH_FAILED),
+            .body = errorMessage.c_str(),
+            .action = tr(STR_DONE)};
+  }
+  if (!drawMessagePage(renderer, page)) {
+    if (state == AUTHENTICATING) {
+      renderer.drawCenteredText(UI_10_FONT_ID, top, statusMessage.c_str());
+    } else if (state == SUCCESS) {
+      renderer.drawCenteredText(UI_10_FONT_ID, top,
+                                mode == Mode::SIGN_UP ? tr(STR_ACCOUNT_CREATED) : tr(STR_AUTH_SUCCESS), true,
+                                EpdFontFamily::BOLD);
+      renderer.drawCenteredText(UI_10_FONT_ID, top + height + 10, tr(STR_SYNC_READY));
+    } else if (state == FAILED) {
+      renderer.drawCenteredText(UI_10_FONT_ID, top, mode == Mode::SIGN_UP ? tr(STR_SIGNUP_FAILED) : tr(STR_AUTH_FAILED),
+                                true, EpdFontFamily::BOLD);
+      renderer.drawCenteredText(UI_10_FONT_ID, top + height + 10, errorMessage.c_str());
+    }
   }
 
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), "", "", "");

@@ -118,7 +118,7 @@ The Home screen is the main entry point to the firmware. From here you can navig
 
 When saved reading progress is available, Lyra shows the percentage and a progress bar below the book title and author.
 
-The Neo theme has its own Home screen with four entries: **Library**, **Transfer** (File Transfer), **Apps**, and **Settings**. **Apps** lists **Marketplace** (Plugin Hub), **Online Catalogs** (your OPDS servers), your installed plugins, and **Manage**, which holds **Files** (Browse Files) and **Fonts** (Manage Fonts). Back in any of these returns to the screen you opened it from. **Settings → Display → Home Layout** chooses between twelve layouts: a list, a grid, or tabs for the menu, with one to seven books above it.
+The Neo theme has its own Home screen with four entries: **Library**, **Transfer** (File Transfer), **Apps**, and **Settings**. **Apps** lists **Marketplace** (Plugin Hub), **Online Catalogs** (your OPDS servers), your installed plugins, and **Manage**, which holds **Files** (Browse Files) and **Fonts** (Manage Fonts). Back in any of these returns to the screen you opened it from. **Settings → Appearance → Home Layout** chooses between twelve layouts: a list, a grid, or tabs for the menu, with one to seven books above it.
 
 - The first book is the last one you read. Press **Back** to resume it from any layout.
 - Covers show how much you have read, or **NEW** for a book you have not started. One-book and carousel layouts show this below the main cover. Layouts with more than one book add unopened books from the Library when you have few recent books. On devices without extra memory (X3 and X4), this starts once you have opened the Library.
@@ -132,7 +132,7 @@ See [Reading Mode](#4-reading-mode) below for more information.
 
 ### 3.3 Browse Files Screen
 
-The Browse Files screen acts as a file and folder browser. The full path to the current directory is shown at the top of the screen. File extensions are displayed alongside each filename (turn off **Show File Extensions** in **Settings → System** to give names the full row; files that differ only by extension, such as `book.epub` and `book.xtc`, then look alike), and directories are shown with brackets (e.g. `[folder-name]`). Hidden directories (those beginning with `.`) are also visible.
+The Browse Files screen acts as a file and folder browser. The full path to the current directory is shown at the top of the screen. File extensions are displayed alongside each filename (turn off **Show File Extensions** in **Settings → System** to give names the full row; files that differ only by extension, such as `book.epub` and `book.xtc`, then look alike), and directories are shown with brackets (e.g. `[folder-name]`). Hidden files and folders (names beginning with `.`) appear only when **Show Hidden Files** is on, in the same place. In the Neo theme both settings open from the gear at the top right of this screen, or are in **Settings → Library** on devices without a touchscreen.
 
 * **Navigate List:** Use **Left** (or **Side Up**), or **Right** (or **Side Down**) to move the selection cursor up and down through folders and books. You can also long-press these buttons to scroll a full page up or down.
 * **Open Selection:** Press **Confirm** to open a folder or start reading a selected book. Selecting a `.bmp` file will open the image viewer.
@@ -224,6 +224,15 @@ Books cannot be removed from your device through Calibre. Use the web interface 
 ### 3.6 Settings
 
 Settings are grouped into **System**, **Display**, **Reader**, **Controls**, **Library**, and **Connectivity**. System contains language, keyboard layouts, hidden-file visibility, file-extension visibility, Clock (where available), firmware updates, and About. Library contains Use Book Metadata, Hide New Files in Recent, Clear Read Books from Recent List, Move Finished Books to Read Folder, and Refresh Library. Time to Auto-Sleep is under Display; Clear Reading Cache is under Reader. Connectivity contains Wi-Fi, Bluetooth Page Turner, CrossPoint Sync, OPDS, and the Plugins toggle. The options below describe these settings.
+
+The Neo theme has seven groups: **General**, **Appearance**, **Sleep**, **Reader**, **Controls**, **Library**, and **Connectivity**. The settings and their saved values are the same, and the web settings page keeps the same groups in every theme. On the device, some are in another place:
+
+- **General** is System. Firmware updates are together under **Software Update**.
+- **Appearance** is Display without the sleep settings.
+- **Sleep** contains Time to Auto-Sleep, the sleep screen settings, Quick Resume on Auto-Sleep, and Restore Light on Wake (where available).
+- **Refresh Frequency** is under Reader, and **Clear Reading Cache** is under Library.
+- **Manage Fonts** is in **Home → Apps → Manage → Fonts**.
+- **Show Hidden Files** and **Show File Extensions** open from the gear at the top right of Files. On devices without a touchscreen they are under Library.
 
 #### 3.6.1 Display
 
@@ -376,7 +385,7 @@ Side buttons, and Taps and gestures where supported by the device. See the
 
 **About** shows hardware and firmware information. On EEGO Reader A4, it also shows the factory UID, matching the stock firmware. If the UID cannot be read, its value shows **Error.**
 
-- **Time to Auto-Sleep** (**Settings → Display**): Set the duration of inactivity before the device automatically goes to sleep; options are 1, 3, 5, 10 (default), 15 or 30 minutes.
+- **Time to Auto-Sleep** (**Settings → Display**, or **Sleep** in the Neo theme): Set the duration of inactivity before the device automatically goes to sleep; options are 1, 3, 5, 10 (default), 15 or 30 minutes.
 
 - **Wi-Fi Networks**: Connect to Wi-Fi networks for file transfers and firmware updates.
 
@@ -401,7 +410,7 @@ Right-to-left books (Hebrew, Arabic, Persian) mirror the grid and the page-turn 
 
 Older settings carry over when you update: your old tap page-turn choices become grid cells, and swipe choices become the swipe options. Swipe Up for the reader menu carries over too. The old "Menu: Off" choice is dropped, so the center cell opens the reader menu. Set that cell to None and another cell to Reader Menu to move it.
 
-- **Clear Reading Cache** (**Settings → Reader**): Clear the internal SD card cache.
+- **Clear Reading Cache** (**Settings → Reader**, or **Library** in the Neo theme): Clear the internal SD card cache.
 
 - **Use book metadata**: Read the title and author stored inside each book when the Library index is rebuilt. When disabled or unavailable, the Library uses the filename.
 
@@ -680,7 +689,7 @@ CrossPoint loads additional fonts from the SD card. Custom fonts can add Chinese
 
 There are three ways to install fonts:
 
-1. **Download from device (recommended):** Go to **Settings -> Reader -> Manage Fonts**, browse the available font families, and select one to download over Wi-Fi.
+1. **Download from device (recommended):** Go to **Settings -> Reader -> Manage Fonts** (**Home -> Apps -> Manage -> Fonts** in the Neo theme), browse the available font families, and select one to download over Wi-Fi.
 2. **Upload via web interface:** While in **File Transfer** mode, open the web UI and use the **Fonts** tab to upload `.cpfont` files. If your device has external RAM, the Fonts tab also accepts `.ttf` and `.otf` files. Choose the folder that contains the font family's files; the picker selects folders, not single files. The Fonts tab does not accept `.ttc` files; on devices with external RAM, copy those to the SD card instead (see item 3).
 3. **Manual SD card copy:** Copy `.cpfont` families from the [crosspoint-fonts repository](https://github.com/crosspoint-reader/crosspoint-fonts) to `/.fonts/` or `/fonts/`. If your device have external RAM, you can also copy TTF/OTF/TTC files there without conversion.
 
@@ -878,7 +887,7 @@ If the device is stuck in a bootloop, press and release the Reset button. Then, 
 
 If the affected book opens, select Delete Book Cache in the Reader Menu. This clears the cache for that book only and saves your current reading position again. Reopen the book from Home.
 
-If the book does not open or the problem continues, use Settings → Reader → Clear Reading Cache. This clears all saved reading positions, but keeps bookmarks and clippings. It does not reset device configuration or startup state.
+If the book does not open or the problem continues, use Settings → Reader → Clear Reading Cache (Settings → Library in the Neo theme). This clears all saved reading positions, but keeps bookmarks and clippings. It does not reset device configuration or startup state.
 
 If `settings.json` causes the problem, move only `/.crosspoint/settings.json` from the SD card to your computer. This resets device configuration to the defaults. If `state.json` causes the problem, move only `/.crosspoint/state.json` to your computer. This resets startup state, including which book CrossPoint opens on startup. Restart the device after you move the affected file.
 
