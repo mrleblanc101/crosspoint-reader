@@ -140,6 +140,7 @@ void OtaUpdateActivity::render(RenderLock&&) {
       renderer.drawCenteredText(UI_10_FONT_ID, top, tr(STR_CHECKING_UPDATE));
     }
   } else if (state == WAITING_CONFIRMATION && metrics.optionSheet) {
+    paintHostPage();
     if (confirmPopup.processRender(renderer, mappedInput)) return;
   } else if (state == WAITING_CONFIRMATION) {
     // Version info sits in the upper part of the screen so the centered

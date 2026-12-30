@@ -583,7 +583,8 @@ void SettingsActivity::toggleSelectedSetting() {
         break;
       }
       case SettingAction::CheckForUpdates:
-        startActivityForResult(std::make_unique<OtaUpdateActivity>(renderer, mappedInput), resultHandler);
+        startActivityForResult(std::make_unique<OtaUpdateActivity>(renderer, mappedInput, [this] { paintPage(); }),
+                               resultHandler);
         break;
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
@@ -936,11 +937,15 @@ void SettingsActivity::drawFooter() {
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 }
 
+void SettingsActivity::paintPage() {
+  renderer.clearScreen();
+  drawChrome();
+  renderUi();
+}
+
 void SettingsActivity::render(RenderLock&& lock) {
   if (std::exchange(redrawPopupBackground, false) && optionPopup.isActive()) {
-    renderer.clearScreen();
-    drawChrome();
-    renderUi();
+    paintPage();
   }
   if (optionPopup.processRender(renderer, mappedInput)) return;
   UiListActivity::render(std::move(lock));

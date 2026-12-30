@@ -176,5 +176,7 @@ class SettingsActivity final : public UiListActivity {
   SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, SettingsSection section,
                    SettingsGroup group = SettingsGroup::Root);
   void onEnter() override;
+  // Draws the header and rows into the frame. Render task, under the render lock.
+  void paintPage();
   void render(RenderLock&& lock) override;
 };

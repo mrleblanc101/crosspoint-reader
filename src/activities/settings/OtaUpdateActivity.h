@@ -1,5 +1,8 @@
 #pragma once
 
+#include <functional>
+#include <utility>
+
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
 #include "network/OtaUpdater.h"
@@ -29,13 +32,16 @@ class OtaUpdateActivity : public Activity {
   // Cancel/Update confirmation over the version info (replaces the old
   // hand-rolled bottom tap rects).
   OptionPopup confirmPopup;
+  // Repaints the parent settings page behind the confirmation sheet, because the
+  // Wi-Fi screens replaced it. The parent stays on the activity stack meanwhile.
+  std::function<void()> paintHostPage;
 
   void onWifiSelectionComplete(bool success);
   void runUpdateInstall();
 
  public:
-  explicit OtaUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
-      : Activity("OtaUpdate", renderer, mappedInput), updater() {}
+  OtaUpdateActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::function<void()> paintHostPage)
+      : Activity("OtaUpdate", renderer, mappedInput), updater(), paintHostPage(std::move(paintHostPage)) {}
   void onEnter() override;
   void onExit() override;
   void loop() override;
