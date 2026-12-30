@@ -999,10 +999,7 @@ void LibraryListActivity::buildBookPage(UiScreen& screen) {
 
   if (booksChanged.exchange(false) || layoutChanged || top != pageFirst) loadPageBooks(top);
 
-#if FREEINK_CAP_TOUCH
-  configureSwipeDelete(screen, props);
-#endif
-  page->draw(screen, {ACTION_ROW, top, focus_highlight::visible() ? props.selectedIndex : -1, props.reveal});
+  page->draw(screen, {ACTION_ROW, top, focus_highlight::visible() ? props.selectedIndex : -1});
   drawPageFooter(screen.target(), footer, top / slots + 1, library_page::pageCount(count, slots));
   registerPageTaps(screen, footer);
 }

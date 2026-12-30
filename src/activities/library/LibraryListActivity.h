@@ -49,8 +49,9 @@ class LibraryListActivity final : public UiTabListActivity {
   void activateIndex(int index) override;
   void onRowLongPress(int index) override;
 #if FREEINK_CAP_TOUCH
+  // Not in Neo: holding a book opens its options, Delete included.
   bool canSwipeDelete(int index) const override {
-    return !groupsCollapsed && index >= 0 && index < listCount() && (!page || view() == library_page::View::List);
+    return !page && !groupsCollapsed && index >= 0 && index < listCount();
   }
   void swipeDelete(int index) override;
 #endif

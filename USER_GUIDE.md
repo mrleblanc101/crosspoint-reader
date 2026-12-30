@@ -165,7 +165,7 @@ The Neo theme shows covers and reading progress in the Library, one page at a ti
 - On touch devices with extra memory, the switch in the header changes between a cover grid and a list with small covers. **Settings → Library → Library View** chooses between a grid of six books, a grid of four, and the list. The X3 and X4 always show the list.
 - **NEW** marks a book without saved progress that is not among your recent books. Covers that were never shown before appear a moment after the page.
 - Hold a book (hold **Confirm** on button devices) on any tab, or in search results, to open its options. This replaces the hold actions above. On the Title and Author tabs, without a search, the options also include **Browse by Letter** or **Browse by Author**, which opens the group list.
-- Swiping a book sideways to delete it works in the list. In a grid, hold the book and choose **Delete**.
+- Swiping a book sideways does not show a delete button. Hold the book and choose **Delete**.
 - Swipe up or down, or tap the arrows at the bottom, to change pages.
 
 The index is created automatically the first time the Library is opened, and it is rebuilt after books are added through file transfer. To pick up other file changes or updated metadata, choose **Refresh Library** from a Recent book's options, or tap the refresh icon on a touch device. **Settings → Library → Refresh Library** does the same from any device, including when the Library shows no books. The **Use Book Metadata** setting controls whether the index reads titles and authors stored inside books.

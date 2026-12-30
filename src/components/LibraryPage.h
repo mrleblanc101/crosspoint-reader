@@ -35,8 +35,7 @@ class LibraryPage {
   struct Input {
     freeink::ui::ActionId action;  // taps and holds; the value is the entry
     int firstEntry;
-    int selectedEntry;                            // -1 without a visible selection
-    const freeink::ui::ListRevealAction* reveal;  // list rows only, may be null
+    int selectedEntry;  // -1 without a visible selection
   };
   void draw(UiAppHost::UiScreen& screen, const Input& input);
 

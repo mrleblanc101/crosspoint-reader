@@ -107,17 +107,7 @@ void LibraryPage::drawRow(UiAppHost::UiScreen& screen, const int slot, const Inp
   if (selected) target.fill(row, INK, RADIUS);
   coverCache.paint(cover, slot, item.thumbPath, selected ? fui::Color::Black : fui::Color::White);
 
-  int right = row.right() - PADDING;
-  if (input.reveal && input.reveal->index == entry) {
-    constexpr int INSET = 8;
-    const fui::Rect touch = fui::makeRect(row.right() - input.reveal->width, row.y, input.reveal->width, row.height);
-    const fui::Rect button = touch.inset(fui::Insets{INSET, INSET, INSET, INSET});
-    target.fill(button, fui::Paint::solid(fui::Color::White), RADIUS);
-    target.stroke(button, INK, 1, RADIUS);
-    target.bitmap(button, input.reveal->icon, fui::BitmapMode::Center);
-    screen.frame().hit(touch, input.reveal->action, static_cast<int16_t>(entry), fui::InputTouch);
-    right = touch.x;
-  }
+  const int right = row.right() - PADDING;
 
   const int left = cover.right() + PADDING;
   const int width = right - left;
