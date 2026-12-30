@@ -7,7 +7,7 @@
 // comes back exactly as it was, regardless of the Restore Light on Wake
 // preference.
 
-void silentRestart();            // home screen
+void silentRestart();            // home screen, or the screen being shown or opened inside Apps
 void silentRestartToReader();    // currently-open EPUB (APP_STATE.openEpubPath)
 void silentRestartToSettings();  // settings screen
 // Reboot into the File Transfer > Join Network flow on a pristine heap, so the

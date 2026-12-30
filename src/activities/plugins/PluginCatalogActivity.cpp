@@ -33,6 +33,8 @@
 #include "activities/util/DetailsActivity.h"
 #include "components/CatalogScreens.h"
 #include "components/UITheme.h"
+#include "components/UiAppHelpers.h"
+#include "components/icons/appsIcons.h"
 #include "network/HttpDownloader.h"
 #include "network/ProtectedPaths.h"
 #include "util/BookCacheUtils.h"
@@ -327,8 +329,8 @@ std::vector<PluginRef> discoverPlugins(const std::vector<PluginLocations::Entry>
     plugins.push_back(std::move(ref));
   }
   std::sort(plugins.begin(), plugins.end(), [](const PluginRef& lhs, const PluginRef& rhs) {
-    const bool lhsHub = lhs.name == "pluginhub";
-    const bool rhsHub = rhs.name == "pluginhub";
+    const bool lhsHub = lhs.name == PluginHubInstallActivity::PLUGIN_NAME;
+    const bool rhsHub = rhs.name == PluginHubInstallActivity::PLUGIN_NAME;
     if (lhsHub != rhsHub) return lhsHub;
     const int titleOrder = strcasecmp(lhs.title.c_str(), rhs.title.c_str());
     return titleOrder != 0 ? titleOrder < 0 : strcasecmp(lhs.name.c_str(), rhs.name.c_str()) < 0;
@@ -592,8 +594,11 @@ std::string PluginCatalogActivity::downloadDir() const {
 }
 
 PluginCatalogActivity::PluginCatalogActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                             const bool rootMode)
-    : CatalogActivity("PluginCatalog", renderer, mappedInput, /*wantsTouchLongPress=*/true), rootMode(rootMode) {}
+                                             const PickerMode pickerMode, const AppsScreen returningFrom)
+    : CatalogActivity(pickerMode == PickerMode::Apps ? "Apps" : "PluginCatalog", renderer, mappedInput,
+                      /*wantsTouchLongPress=*/true),
+      pickerMode(pickerMode),
+      returningFrom(returningFrom) {}
 
 PluginCatalogActivity::~PluginCatalogActivity() = default;
 
@@ -613,6 +618,15 @@ void PluginCatalogActivity::enterPluginPicker() {
   installedPlugins = discoverPlugins(entries);
   pluginHubAvailable = PluginHubInstallActivity::isAvailable();
   showPluginHubInstallRow = !pluginHubAvailable && !SETTINGS.pluginHubPromptHidden;
+  // Apps opens with plugins off too. It offers Marketplace on a card that has
+  // no usable plugins; plugins that were turned off stay off until Settings.
+  if (isAppsPicker() && !SETTINGS.pluginsEnabled && showPluginHubInstallRow) {
+    // A half-finished install does not count: Marketplace has to finish it.
+    const auto onDisk = PluginLocations::scanPluginsOnDisk();
+    showPluginHubInstallRow = std::all_of(onDisk.begin(), onDisk.end(), [](const PluginLocations::Entry& entry) {
+      return PluginLocations::isPluginQuarantined(entry.dir);
+    });
+  }
   // Discovery just re-read the plugin folders; keep the event subscription
   // table in step so a plugin installed since boot starts receiving events
   // (and a removed one stops) without a restart.
@@ -639,7 +653,7 @@ void PluginCatalogActivity::enterPluginPicker() {
 
   manifestPath.clear();
   manifest = Manifest{};
-  catalogTitle = tr(STR_PLUGINS);
+  catalogTitle = isAppsPicker() ? tr(STR_APPS) : tr(STR_PLUGINS);
   token.clear();
   config.clear();
   resetBrowse();
@@ -648,20 +662,43 @@ void PluginCatalogActivity::enterPluginPicker() {
   errorMessage.clear();
   session.reset();  // no TLS while only picking
   state = State::PLUGIN_PICKER;
-  for (size_t i = 0; i < installedPlugins.size(); ++i) {
-    if (installedPlugins[i].name != pickerReturnName) continue;
-    const int prefixRows = showPluginHubInstallRow ? 1 : 0;
-    moveSelectionTo(prefixRows + static_cast<int>(i));
-    break;
-  }
+  selectPickerRow();
   requestUpdate();
+}
+
+bool PluginCatalogActivity::isMarketplaceRow(const PickerRow& row) const {
+  if (!isAppsPicker()) return false;
+  return row.kind == PickerRow::Kind::InstallHub ||
+         (row.kind == PickerRow::Kind::Plugin && pluginHubAvailable &&
+          installedPlugins[row.plugin].name == PluginHubInstallActivity::PLUGIN_NAME);
+}
+
+pluginpicker::Layout PluginCatalogActivity::pickerLayout() const {
+  return {static_cast<int>(installedPlugins.size()), isAppsPicker(), showPluginHubInstallRow,
+          !installedPlugins.empty() && isMarketplaceRow({PickerRow::Kind::Plugin, 0})};
+}
+
+void PluginCatalogActivity::selectPickerRow() {
+  using Kind = PickerRow::Kind;
+  Kind wanted = Kind::Plugin;
+  if (returningFrom == AppsScreen::Catalogs) wanted = Kind::Catalogs;
+  if (returningFrom == AppsScreen::Manage) wanted = Kind::Manage;
+  returningFrom = AppsScreen::None;
+  const pluginpicker::Layout layout = pickerLayout();
+  for (int i = 0; i < layout.rowCount(); ++i) {
+    const PickerRow row = layout.rowAt(i);
+    if (row.kind != wanted) continue;
+    if (wanted == Kind::Plugin && installedPlugins[row.plugin].name != pickerReturnName) continue;
+    moveSelectionTo(i);
+    return;
+  }
 }
 
 void PluginCatalogActivity::confirmUninstallPlugin(const int pickerIndex) {
   if (state != State::PLUGIN_PICKER) return;
-  const int offset = showPluginHubInstallRow ? 1 : 0;
-  const int pluginIndex = pickerIndex - offset;
-  if (pluginIndex < 0 || pluginIndex >= static_cast<int>(installedPlugins.size())) return;
+  const PickerRow row = pickerLayout().rowAt(pickerIndex);
+  if (row.kind != PickerRow::Kind::Plugin) return;
+  const int pluginIndex = row.plugin;
 
   const PluginRef plugin = installedPlugins[pluginIndex];
   if (plugin.name.empty() || plugin.name == "." || plugin.name == ".." ||
@@ -959,8 +996,7 @@ bool PluginCatalogActivity::nextRowVisible() const {
 }
 
 int PluginCatalogActivity::rowCount() const {
-  if (state == State::PLUGIN_PICKER)
-    return static_cast<int>(installedPlugins.size()) + (showPluginHubInstallRow ? 1 : 0);
+  if (state == State::PLUGIN_PICKER) return pickerLayout().rowCount();
   if (state == State::LIST_PICKER) return static_cast<int>(manifest.browseLists.size());
   if (state != State::BROWSING) return 0;
   return static_cast<int>(items.size()) + (prevRowVisible() ? 1 : 0) + (nextRowVisible() ? 1 : 0);
@@ -1622,11 +1658,7 @@ void PluginCatalogActivity::onBackButton() {
     return;
   }
   if (state == State::PLUGIN_PICKER) {
-    if (rootMode) {
-      onGoHome();  // home launch replaced the home screen (root)
-    } else {
-      finish();  // Settings launch pushed us
-    }
+    onGoHome();
     return;
   }
   if (searchActive) {
@@ -1651,35 +1683,53 @@ void PluginCatalogActivity::onBackButton() {
   }
 }
 
+void PluginCatalogActivity::showHubInstallOptions() {
+  static constexpr StrId OPTIONS[] = {StrId::STR_INSTALL, StrId::STR_HIDE, StrId::STR_CANCEL};
+  const StrId title = isAppsPicker() ? StrId::STR_MARKETPLACE : StrId::STR_PLUGIN_HUB;
+  pluginHubPopup.show(title, OPTIONS, 3, OptionPopup::NO_CURRENT_OPTION, [this](const int selected) {
+    if (selected == 0) {
+      auto installer = makeUniqueNoThrow<PluginHubInstallActivity>(renderer, mappedInput, false);
+      if (!installer) {
+        LOG_ERR("PCAT", "OOM: Plugin Hub installer");
+        return;
+      }
+      // Leaving the installer restarts into Apps: select its first row, Marketplace.
+      activityManager.setAppsReturnRow(AppsScreen::None);
+      startActivityForResult(std::move(installer), [this](const ActivityResult& result) {
+        ignoreHubInstallerBackRelease = result.isCancelled && mappedInput.isPressed(MappedInputManager::Button::Back);
+        enterPluginPicker();
+      });
+    } else if (selected == 1) {
+      SETTINGS.pluginHubPromptHidden = 1;
+      SETTINGS.saveToFile();
+      enterPluginPicker();
+    }
+  });
+  requestUpdate();
+}
+
 void PluginCatalogActivity::activateIndex(const int index) {
   if (state == State::PLUGIN_PICKER) {
     if (index < 0 || index >= rowCount()) return;
-    if (showPluginHubInstallRow && index == 0) {
-      static constexpr StrId OPTIONS[] = {StrId::STR_INSTALL, StrId::STR_HIDE, StrId::STR_CANCEL};
-      pluginHubPopup.show(
-          StrId::STR_PLUGIN_HUB, OPTIONS, 3, OptionPopup::NO_CURRENT_OPTION, [this](const int selected) {
-            if (selected == 0) {
-              auto installer = makeUniqueNoThrow<PluginHubInstallActivity>(renderer, mappedInput, false);
-              if (!installer) {
-                LOG_ERR("PCAT", "OOM: Plugin Hub installer");
-                return;
-              }
-              startActivityForResult(std::move(installer), [this](const ActivityResult& result) {
-                ignoreHubInstallerBackRelease =
-                    result.isCancelled && mappedInput.isPressed(MappedInputManager::Button::Back);
-                enterPluginPicker();
-              });
-            } else if (selected == 1) {
-              SETTINGS.pluginHubPromptHidden = 1;
-              SETTINGS.saveToFile();
-              enterPluginPicker();
-            }
-          });
-      requestUpdate();
-      return;
+    const PickerRow row = pickerLayout().rowAt(index);
+    switch (row.kind) {
+      case PickerRow::Kind::None:
+        return;
+      case PickerRow::Kind::InstallHub:
+        showHubInstallOptions();
+        return;
+      case PickerRow::Kind::Catalogs:
+        app.clearTapFlash();
+        activityManager.openAppsScreen(AppsScreen::Catalogs);
+        return;
+      case PickerRow::Kind::Manage:
+        app.clearTapFlash();
+        activityManager.openAppsScreen(AppsScreen::Manage);
+        return;
+      case PickerRow::Kind::Plugin:
+        break;
     }
-    const int syntheticHubRows = showPluginHubInstallRow ? 1 : 0;
-    const PluginRef& plugin = installedPlugins[index - syntheticHubRows];
+    const PluginRef& plugin = installedPlugins[row.plugin];
 #if CROSSPOINT_DESSEN_APPS
     // A plugin that ships an app binary runs it; this wins over its catalog or README.
     if (!plugin.appPath.empty()) {
@@ -1719,7 +1769,7 @@ void PluginCatalogActivity::activateIndex(const int index) {
     app.clearTapFlash();  // the row leaves this screen
     pickerReturnName = plugin.name;
     manifestPath = plugin.manifestPath;
-    catalogTitle = plugin.title;
+    catalogTitle = isMarketplaceRow(row) ? tr(STR_MARKETPLACE) : plugin.title;
     enterCatalog();
     return;
   }
@@ -2001,6 +2051,7 @@ void PluginCatalogActivity::buildBrowsingScreen(UiScreen& screen) {
     // Mark the subtitle style caller-owned before resolving the theme.
     props.subtitleText = screen.theme().smallText;
     props.subtitleText.maxLines = 2;
+    if (isAppsPicker()) styleAppsRows(screen, props);
   } else if (state == State::BROWSING && !manifest.isXmlList()) {
     // Catalog descriptions get enough room to be useful without replacing
     // the explicit Details page.
@@ -2020,25 +2071,54 @@ void PluginCatalogActivity::buildBrowsingScreen(UiScreen& screen) {
 void PluginCatalogActivity::rebuildRowItems() {
   rowItems.clear();
   rowItems.reserve(rowCount());
-  const auto addRow = [&](const char* label, const char* subtitle = nullptr, const char* value = nullptr) {
+  const auto addRow = [&](const char* label, const char* subtitle = nullptr, const char* value = nullptr,
+                          const fui::BitmapRef& icon = {}) {
     fui::ListItem row;
     row.label = label;
     row.subtitle = subtitle && subtitle[0] ? subtitle : nullptr;
     row.value = value && value[0] ? value : nullptr;
+    row.icon = icon;
     row.actionValue = static_cast<int16_t>(rowItems.size());
     rowItems.push_back(row);
   };
   if (state == State::PLUGIN_PICKER) {
-    if (showPluginHubInstallRow) addRow(tr(STR_PLUGIN_HUB), tr(STR_PLUGIN_HUB_DESCRIPTION), ">");
-    for (const auto& plugin : installedPlugins) {
-      // An on-device app is launchable whatever else the plugin ships, so it
-      // is never labelled web-only (its chevron is set in discoverPlugins).
-      bool webOnly = plugin.deviceKind == PluginLocations::DeviceKind::None;
+    const pluginpicker::Layout layout = pickerLayout();
+    for (int i = 0; i < layout.rowCount(); ++i) {
+      const PickerRow row = layout.rowAt(i);
+      if (isMarketplaceRow(row)) {
+        addRow(tr(STR_MARKETPLACE), tr(STR_MARKETPLACE_DESC), nullptr, fui::bitmapFromIcon(icon_apps_store_34));
+        continue;
+      }
+      switch (row.kind) {
+        case PickerRow::Kind::None:
+          break;
+        case PickerRow::Kind::InstallHub:
+          addRow(tr(STR_PLUGIN_HUB), tr(STR_PLUGIN_HUB_DESCRIPTION), ">");
+          break;
+        case PickerRow::Kind::Catalogs:
+          addRow(tr(STR_ONLINE_CATALOGS), tr(STR_OPDS_DESC), nullptr, fui::bitmapFromIcon(icon_apps_catalogs_34));
+          break;
+        case PickerRow::Kind::Manage:
+          addRow(tr(STR_MANAGE), tr(STR_MANAGE_DESC), nullptr, fui::bitmapFromIcon(icon_apps_manage_34));
+          break;
+        case PickerRow::Kind::Plugin: {
+          const PluginRef& plugin = installedPlugins[row.plugin];
+          // An on-device app is launchable whatever else the plugin ships, so it
+          // is never labelled web-only (its chevron is set in discoverPlugins).
+          bool webOnly = plugin.deviceKind == PluginLocations::DeviceKind::None;
 #if CROSSPOINT_DESSEN_APPS
-      webOnly = webOnly && plugin.appPath.empty();
+          webOnly = webOnly && plugin.appPath.empty();
 #endif
-      const char* subtitle = webOnly ? tr(STR_PLUGIN_WEB_ONLY) : plugin.description.c_str();
-      addRow(plugin.title.c_str(), subtitle, plugin.pickerValue.c_str());
+          const char* subtitle = webOnly ? tr(STR_PLUGIN_WEB_ONLY) : plugin.description.c_str();
+          // Apps shows an icon in place of the version or chevron.
+          if (isAppsPicker()) {
+            addRow(plugin.title.c_str(), subtitle, nullptr, fui::bitmapFromIcon(icon_apps_plugin_34));
+          } else {
+            addRow(plugin.title.c_str(), subtitle, plugin.pickerValue.c_str());
+          }
+          break;
+        }
+      }
     }
   } else if (state == State::LIST_PICKER) {
     for (const auto& list : manifest.browseLists) addRow(list.title.c_str());
@@ -2049,6 +2129,16 @@ void PluginCatalogActivity::rebuildRowItems() {
     }
     if (nextRowVisible()) addRow(tr(STR_NEXT_PAGE), nullptr, ">");
   }
+}
+
+// The design's app rows: a large icon and name, more height, and no rules.
+void PluginCatalogActivity::styleAppsRows(UiScreen& screen, fui::ListProps& props) const {
+  props.rowHeight = 84;
+  props.rowGap = 4;
+  props.textGap = 18;
+  props.separatorPaint = fui::Paint::solid(fui::Color::White);
+  props.labelText = screen.theme().bodyText;
+  props.subtitleText.font = FONT_LIST_DETAIL;
 }
 
 void PluginCatalogActivity::releaseRows() {

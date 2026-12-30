@@ -391,7 +391,7 @@ void HomeActivity::openMenuItem(const HomeMenuItem item) {
       onSettingsOpen();
       break;
     case HomeMenuItem::APPS:
-      activityManager.goToApps();
+      activityManager.openAppsScreen(AppsScreen::Apps);
       break;
     case HomeMenuItem::NONE:
       break;

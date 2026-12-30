@@ -11,6 +11,10 @@ cmake --build build/test --target PluginPickerLayoutTest
 ctest --test-dir build/test -R PluginPickerLayout --output-on-failure
 ```
 
+`PluginPickerRowsTest` checks the row order of the picker and of the Neo Apps
+screen. Build that target the same way and run
+`ctest --test-dir build/test -R PluginPickerRows --output-on-failure`.
+
 For a device or simulator check, copy `fixtures/device.json` to
 `/plugins/event-disclosure/device.json` on the SD card, then open **Plugins**.
 The entire `Receives:` sentence should be visible, including the final sleep

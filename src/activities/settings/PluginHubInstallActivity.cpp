@@ -7,6 +7,7 @@
 
 #include <utility>
 
+#include "CrossPointSettings.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "components/CatalogScreens.h"
 #include "util/PluginLocations.h"
@@ -25,7 +26,7 @@ PluginHubInstallActivity::PluginHubInstallActivity(GfxRenderer& renderer, Mapped
     : CatalogActivity("PluginHubInstall", renderer, mappedInput), showConfirmation(showConfirmation) {}
 
 bool PluginHubInstallActivity::isAvailable() {
-  const std::string dir = PluginLocations::findPluginDirOnDisk("pluginhub");
+  const std::string dir = PluginLocations::findPluginDirOnDisk(PLUGIN_NAME);
   return !dir.empty() && !PluginLocations::isPluginQuarantined(dir) && Storage.exists((dir + "/device.json").c_str());
 }
 
@@ -137,6 +138,12 @@ void PluginHubInstallActivity::downloadFinished(const bool cancelled) {
     finish();
     return;
   }
+  // Apps can install the Hub while plugins are off. Save this here: leaving the
+  // screen restarts the device before the opener gets a result.
+  if (!SETTINGS.pluginsEnabled) {
+    SETTINGS.pluginsEnabled = 1;
+    SETTINGS.saveToFile();
+  }
   state = State::DONE;
   requestUpdate();
 }
@@ -160,6 +167,8 @@ void PluginHubInstallActivity::buildScreen(UiScreen& screen) {
   if (buildStatusScreen(screen, true, true)) return;
 
   if (state == State::DONE) {
-    catalogCenteredBlock(screen, {{tr(STR_PLUGIN_HUB_INSTALLED), true}, {tr(STR_PLUGIN_HUB_INSTALLED_HINT)}});
+    const char* hint = SETTINGS.uiTheme == CrossPointSettings::NEO ? tr(STR_MARKETPLACE_INSTALLED_HINT)
+                                                                   : tr(STR_PLUGIN_HUB_INSTALLED_HINT);
+    catalogCenteredBlock(screen, {{tr(STR_PLUGIN_HUB_INSTALLED), true}, {hint}});
   }
 }

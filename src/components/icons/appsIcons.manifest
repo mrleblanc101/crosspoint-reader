@@ -1,0 +1,9 @@
+# Regenerate from the repository root with:
+#   python3 freeink-sdk/libs/assets/Icons/tools/gen_icons.py \
+#     --manifest src/components/icons/appsIcons.manifest \
+#     --svgdir freeink-sdk/libs/assets/Icons/lucide/icons \
+#     --sizes 34 --out src/components/icons/appsIcons.h
+apps-store = store
+apps-catalogs = book
+apps-plugin = puzzle
+apps-manage = folder-cog

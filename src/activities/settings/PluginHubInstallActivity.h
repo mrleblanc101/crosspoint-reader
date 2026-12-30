@@ -7,6 +7,7 @@ class PluginHubInstallActivity final : public CatalogActivity {
   explicit PluginHubInstallActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
                                     bool showConfirmation = true);
 
+  static constexpr char PLUGIN_NAME[] = "pluginhub";
   static bool isAvailable();
   void onEnter() override;
 

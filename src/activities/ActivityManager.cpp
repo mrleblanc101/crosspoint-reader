@@ -22,10 +22,10 @@
 #include "browser/OpdsBookBrowserActivity.h"
 #include "components/HeaderBackTapTarget.h"
 #include "components/UiAppHelpers.h"
-#include "home/AppsActivity.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
+#include "home/ManageActivity.h"
 #include "library/LibraryListActivity.h"
 #include "network/CrossPointWebServerActivity.h"
 #include "network/UsbDriveActivity.h"
@@ -191,9 +191,9 @@ void ActivityManager::loop() {
     // (no status bar there to tap). Touch boards only, like the swipe itself.
     bool statusBarTap = false;
     if (mappedInput.hasTouch() &&
-        (currentActivity->name == "Home" || currentActivity->name == "Apps" || currentActivity->name == "FileBrowser" ||
-         currentActivity->name == "Settings" || currentActivity->name == "SettingsList" ||
-         currentActivity->name == "NetworkModeSelection")) {
+        (currentActivity->name == "Home" || currentActivity->name == "Apps" || currentActivity->name == "Manage" ||
+         currentActivity->name == "FileBrowser" || currentActivity->name == "Settings" ||
+         currentActivity->name == "SettingsList" || currentActivity->name == "NetworkModeSelection")) {
       int tx = 0;
       int ty = 0;
       // The header back button shares this band; its taps stay Back.
@@ -366,6 +366,7 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
 
 void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
   mappedInput.resetHomeButtonInput();
+  appsScreen = appsReturningFrom = AppsScreen::None;
   // Note: no lock here, this is usually called by loop() and we may run into deadlock
   if (currentActivity) {
     // Defer launch if we're currently in an activity, to avoid deleting the current activity
@@ -381,6 +382,7 @@ void ActivityManager::replaceActivity(std::unique_ptr<Activity>&& newActivity) {
 }
 
 void ActivityManager::goToFileTransfer() {
+  insideApps = false;
   replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput));
 }
 
@@ -404,11 +406,13 @@ void ActivityManager::goToUsbDrive() {
 }
 
 void ActivityManager::goToSettings(const SettingsSection openSection) {
+  insideApps = false;
   replaceActivity(std::make_unique<SettingsListActivity>(renderer, mappedInput, openSection));
 }
 
 void ActivityManager::goToFileBrowser(std::string path) {
-  replaceActivity(std::make_unique<FileBrowserActivity>(renderer, mappedInput, std::move(path)));
+  replaceWithAppsScreen(AppsScreen::Files,
+                        std::make_unique<FileBrowserActivity>(renderer, mappedInput, std::move(path)));
 }
 
 bool ActivityManager::goToLibrary() {
@@ -417,6 +421,7 @@ bool ActivityManager::goToLibrary() {
     LOG_ERR("ACT", "OOM: library activity");
     return false;
   }
+  insideApps = false;
   replaceActivity(std::move(activity));
   return true;
 }
@@ -425,23 +430,73 @@ void ActivityManager::goToBrowser() {
   const auto& servers = OPDS_STORE.getServers();
   // Skip the server picker when there's only one server configured
   if (servers.size() == 1) {
-    replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, servers[0]));
+    goToCatalog(servers[0]);
   } else {
-    replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
+    replaceWithAppsScreen(AppsScreen::Catalogs, std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
   }
+}
+
+void ActivityManager::goToCatalog(const OpdsServer& server) {
+  replaceWithAppsScreen(AppsScreen::Catalogs, std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, server));
 }
 
 void ActivityManager::goToPlugins() {
-  replaceActivity(std::make_unique<PluginCatalogActivity>(renderer, mappedInput, /*rootMode=*/true));
-}
-
-void ActivityManager::goToApps() {
-  auto activity = makeUniqueNoThrow<AppsActivity>(renderer, mappedInput);
-  if (!activity) {
-    LOG_ERR("ACT", "OOM: apps activity");
+  // Neo lists the plugins on its Apps screen.
+  if (SETTINGS.uiTheme == CrossPointSettings::NEO) {
+    openAppsScreen(AppsScreen::Apps);
     return;
   }
+  replaceActivity(
+      std::make_unique<PluginCatalogActivity>(renderer, mappedInput, PluginCatalogActivity::PickerMode::Plugins));
+}
+
+void ActivityManager::replaceWithAppsScreen(const AppsScreen screen, std::unique_ptr<Activity>&& activity) {
   replaceActivity(std::move(activity));
+  if (insideApps) appsScreen = screen;
+}
+
+bool ActivityManager::openAppsScreen(const AppsScreen screen, const AppsScreen returningFrom) {
+  std::unique_ptr<Activity> activity;
+  switch (screen) {
+    case AppsScreen::None:
+    case AppsScreen::Fonts:  // pushed by Manage
+      return false;
+    case AppsScreen::Apps:
+      activity = makeUniqueNoThrow<PluginCatalogActivity>(renderer, mappedInput,
+                                                          PluginCatalogActivity::PickerMode::Apps, returningFrom);
+      break;
+    case AppsScreen::Manage:
+      activity = makeUniqueNoThrow<ManageActivity>(renderer, mappedInput, returningFrom);
+      break;
+    case AppsScreen::Catalogs:
+      insideApps = true;
+      goToBrowser();
+      return true;
+    case AppsScreen::Files:
+      insideApps = true;
+      goToFileBrowser();
+      return true;
+  }
+  if (!activity) {
+    LOG_ERR("ACT", "OOM: apps screen");
+    return false;
+  }
+  insideApps = true;
+  replaceWithAppsScreen(screen, std::move(activity));
+  appsReturningFrom = returningFrom;
+  return true;
+}
+
+void ActivityManager::goBack() {
+  if (appsScreen == AppsScreen::None || appsScreen == AppsScreen::Apps) {
+    goHome();
+    return;
+  }
+  if (currentActivity->name == "OpdsBookBrowser" && OPDS_STORE.getCount() > 1) {
+    goToBrowser();  // the list this server was picked from
+    return;
+  }
+  openAppsScreen(appsScreen == AppsScreen::Files ? AppsScreen::Manage : AppsScreen::Apps, appsScreen);
 }
 
 bool ActivityManager::goToReader(std::string path, const bool allowFastInitialRefresh) {
@@ -482,6 +537,8 @@ void ActivityManager::goToFullScreenMessage(std::string message, EpdFontFamily::
 }
 
 void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefresh, bool forceDefaultHome) {
+  if (initialMenuItem == HomeMenuItem::NONE && appsScreen != AppsScreen::None) initialMenuItem = HomeMenuItem::APPS;
+  insideApps = false;
   if (initialMenuItem == HomeMenuItem::NONE && currentActivity) {
     const auto& activityName = currentActivity->name;
     if (activityName == "FileBrowser") {
@@ -490,14 +547,12 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, bool cleanInitialRefr
       initialMenuItem = HomeMenuItem::LIBRARY;
     } else if (activityName == "PluginCatalog") {
       initialMenuItem = HomeMenuItem::PLUGINS;
-    } else if (activityName == "OpdsBookBrowser") {
+    } else if (activityName == "OpdsBookBrowser" || activityName == "OpdsServerList") {
       initialMenuItem = HomeMenuItem::OPDS_BROWSER;
     } else if (activityName == "CrossPointWebServer") {
       initialMenuItem = HomeMenuItem::FILE_TRANSFER;
     } else if (activityName == "Settings" || activityName == "SettingsList") {
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;
-    } else if (activityName == "Apps") {
-      initialMenuItem = HomeMenuItem::APPS;
     }
   }
 #if FREEINK_DEVICE_METALIO_EINK4_PLUS

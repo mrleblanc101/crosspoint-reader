@@ -111,7 +111,7 @@ bool OpdsServerListActivity::handleCustomInput() {
 
 void OpdsServerListActivity::onBackButton() {
   if (pickerMode) {
-    activityManager.goHome(HomeMenuItem::OPDS_BROWSER);
+    activityManager.goBack();
   } else {
     finish();
   }
@@ -136,7 +136,7 @@ void OpdsServerListActivity::handleSelection() {
     if (nav.selected < serverCount) {
       const auto* server = OPDS_STORE.getServer(static_cast<size_t>(nav.selected));
       if (server) {
-        activityManager.replaceActivity(std::make_unique<OpdsBookBrowserActivity>(renderer, mappedInput, *server));
+        activityManager.goToCatalog(*server);
       }
     } else {
       auto editor = makeUniqueNoThrow<OpdsSettingsActivity>(renderer, mappedInput, -1);

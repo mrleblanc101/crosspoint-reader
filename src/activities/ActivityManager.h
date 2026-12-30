@@ -19,6 +19,10 @@
 
 class Activity;    // forward declaration
 class RenderLock;  // forward declaration
+struct OpdsServer;
+
+// The screens behind Neo's Apps entry. Values are stored across a silent restart.
+enum class AppsScreen : uint8_t { None, Apps, Manage, Catalogs, Files, Fonts };
 
 enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, PLUGINS, OPDS_BROWSER, FILE_TRANSFER, SETTINGS_MENU, APPS };
 
@@ -83,6 +87,17 @@ class ActivityManager {
   // The screen visit whose frame the render task painted last.
   std::atomic<uint32_t> paintedVisit{0};
 
+  // True from opening Apps until another main screen opens, also while a book is
+  // open, so Back from Browse Files still leads to Apps. Written by the main
+  // loop; the render task reads it for the Back label. A restart into a book
+  // clears it, and Back then leads Home.
+  std::atomic<bool> insideApps{false};
+  // The Apps screen at the bottom of the stack, or None for any other screen.
+  AppsScreen appsScreen = AppsScreen::None;
+  // The row Apps or Manage selects because Back came from it.
+  AppsScreen appsReturningFrom = AppsScreen::None;
+  void replaceWithAppsScreen(AppsScreen screen, std::unique_ptr<Activity>&& activity);
+
  public:
   explicit ActivityManager(GfxRenderer& renderer, MappedInputManager& mappedInput);
   ~ActivityManager();
@@ -103,7 +118,17 @@ class ActivityManager {
   bool goToLibrary();
   void goToBrowser();
   void goToPlugins();
-  void goToApps();
+  void goToCatalog(const OpdsServer& server);
+  // Opens an Apps screen. returningFrom is the row to select there. False when
+  // out of memory; the current screen then stays.
+  bool openAppsScreen(AppsScreen screen, AppsScreen returningFrom = AppsScreen::None);
+  // Back from the first level of a screen: its parent in Apps, otherwise Home.
+  void goBack();
+  bool isInsideApps() const { return insideApps; }
+  // The Apps screen a silent restart reopens and its selected row, or None for Home.
+  AppsScreen currentAppsScreen() const { return appsScreen; }
+  AppsScreen appsReturnRow() const { return appsReturningFrom; }
+  void setAppsReturnRow(const AppsScreen row) { appsReturningFrom = row; }
   bool goToReader(std::string path, bool allowFastInitialRefresh = false);
   bool goToSleep(bool fromTimeout = false);
   void goToBoot();
