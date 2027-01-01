@@ -6,8 +6,8 @@
 #include <algorithm>
 
 #include "MappedInputManager.h"
-#include "components/LibraryPageLayout.h"
-#include "components/PageFooter.h"
+#include "components/DottedTrack.h"
+#include "components/ScrollBarMath.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/readerSheetIcons.h"
@@ -132,27 +132,18 @@ void ReaderContentsListActivity::buildCards(UiScreen& screen, const int textLine
   const int count = listCount();
   const int textHeight = textLines > 0 ? CARD_TEXT_GAP + textLines * target.lineHeight(FONT_LIST_DETAIL) : 0;
   const int height = 2 * CARD_PADDING_Y + CARD_TITLE_HEIGHT + textHeight;
-  const auto fitting = [height](const fui::Rect area) {
-    return std::max(1, (area.height + CARD_GAP) / (height + CARD_GAP));
-  };
-  int slots = fitting(screen.body());
-  fui::Rect footer{};
-  if (count > slots) {
-    footer = screen.takeBottom(static_cast<int16_t>(UITheme::getInstance().getMetrics().pageFooterHeight));
-    slots = fitting(screen.body());
-  }
+  const fui::Rect area = screen.body();
+  const int slots = std::max(1, (area.height + CARD_GAP) / (height + CARD_GAP));
 
   // ListNav keeps the selection and applies swipes; one unit is one card here.
   auto& cards = activeNav();
   fui::ListProps props = makeListProps();
   cards.syncToProps(fui::makeRect(0, 0, 1, 2 * slots), 1, 1, count, props, 0);
   const int selected = props.selectedIndex;
-  const bool follow = cards.followPending && selected >= 0;
-  const int top = library_page::pageTop(follow ? selected / slots * slots : cards.top, count, slots);
+  const int top = std::clamp(cards.top, 0, std::max(0, count - slots));
   cards.drawnCount = count;
   cards.onListRendered(static_cast<uint16_t>(top), slots, true);
 
-  const fui::Rect area = screen.body();
   for (int i = top; i < std::min(count, top + slots); ++i) {
     const fui::Rect rect =
         fui::makeRect(area.x + CARD_SIDE, area.y + (i - top) * (height + CARD_GAP), area.width - 2 * CARD_SIDE, height);
@@ -161,9 +152,17 @@ void ReaderContentsListActivity::buildCards(UiScreen& screen, const int textLine
     drawCard(target, rect, card, focus_highlight::visible() && i == selected);
     screen.frame().hit(rect, ACTION_ROW, static_cast<int16_t>(i), fui::InputTouch | fui::InputLongPress);
   }
-  if (footer.empty()) return;
-  drawPageFooter(target, footer, top / slots + 1, library_page::pageCount(count, slots));
-  registerPageTaps(screen, footer);
+  drawScrollBar(screen, area, top, slots, count);
+}
+
+void ReaderContentsListActivity::drawScrollBar(UiScreen& screen, const fui::Rect area, const int first,
+                                               const int visible, const int count) {
+  // Midway between the screen edge and the selected row's fill.
+  constexpr int RIGHT = 8;
+  const int height = area.height - CARD_GAP;  // clear of the line above the tabs
+  const ScrollSegment segment = scrollSegment(first, visible, count, height);
+  if (segment.length == 0) return;
+  drawScrollTrack(screen.target(), area.right() - RIGHT, area.y, height, segment.offset, segment.length);
 }
 
 void ReaderContentsListActivity::drawCard(fui::DrawTarget& target, const fui::Rect rect, const Card& card,

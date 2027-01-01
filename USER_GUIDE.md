@@ -297,7 +297,7 @@ The Neo theme has seven groups: **General**, **Appearance**, **Sleep**, **Reader
   - "Lyra" - The new theme for Crosspoint featuring rounded elements and menu icons
   - "Lyra Extended" - Lyra, but displays 3 books instead of 1 on the **[Home Screen](#31-home-screen)**
   - "RoundedRaff" - A rounded theme with additional visual styling
-  - "Neo" - A high-contrast theme with status icons, options in a sheet at the bottom of the screen, and page numbers below long lists. It has its own [Home Screen](#31-home-screen), and the clock and battery percentage keep their own font when you choose a UI Font
+  - "Neo" - A high-contrast theme with status icons, options in a sheet at the bottom of the screen, and page numbers below most long lists. It has its own [Home Screen](#31-home-screen), and the clock and battery percentage keep their own font when you choose a UI Font
 
 - **Home Layout** (Neo theme only): Choose the Home screen's menu (List, Grid, or Tabs) and the books it shows. The default is **Tabs, current + 6 books** on devices with extra memory, and a list with three books on the X3 and X4. Layouts with many covers can take longer to draw on the X3 and X4.
 
@@ -817,7 +817,7 @@ The Neo theme always opens the reader menu as a sheet at the bottom of the page,
 
 - **Page slider** – Drag or tap it to go to another page of the current chapter. The arrows beside it open the previous and next chapter (**Side Up** and **Side Down** on devices with buttons). To move through the whole book, use **Go to %**.
 - **Bookmark ribbon** – The ribbon in the menu's top right corner is solid when the page has a bookmark. On touch devices, tap it to add or remove one. With buttons, use **More → More Actions → Toggle Bookmark**.
-- **Contents** – Opens a page with four tabs: **Contents**, **Bookmarks**, **Clippings**, and **Footnotes**. **Side Up** and **Side Down** move through a list, **Left** and **Right** change the tab. The percentage beside a chapter is about where it starts in the book. **Footnotes** lists the links and footnotes of the current page. Hold a bookmark (or hold **Confirm** on it) for its actions; do the same on a clipping to delete it.
+- **Contents** – Opens a page with four tabs: **Contents**, **Bookmarks**, **Clippings**, and **Footnotes**. **Side Up** and **Side Down** move through a list, **Left** and **Right** change the tab. On touch devices, swipe up or down to scroll. A bar on the right of a long list shows where you are in it. The percentage beside a chapter is about where it starts in the book. **Footnotes** lists the links and footnotes of the current page. Hold a bookmark (or hold **Confirm** on it) for its actions; do the same on a clipping to delete it.
 - **Appearance** – Text settings in three tabs, **Font**, **Layout**, and **Advanced**. Changes apply to the page behind the sheet at once. A row with an arrow opens its list of choices, which stays open so you can compare them; **Back** returns to the tabs.
 - **Rotate** – Choose the reading orientation.
 - **Sync** – Sync progress. Without sync credentials it tells you where to enter them.

@@ -35,11 +35,15 @@ class ReaderContentsListActivity : public UiListActivity {
   bool handleTabButtons();
   // Takes the bottom of the screen for the tabs. Call before the list is laid out.
   void buildTabs(UiScreen& screen);
-  // One page of cards with `textLines` lines of text each.
+  // The cards on screen, with `textLines` lines of text each.
   void buildCards(UiScreen& screen, int textLines);
+  // Beside a list that overflows `area`, in the margin right of its rows.
+  static void drawScrollBar(UiScreen& screen, freeink::ui::Rect area, int first, int visible, int count);
   virtual void describeCard(int index, Card& card) {}
   void drawEmpty(UiScreen& screen, const freeink::Icon& icon, const char* message, const char* detail = nullptr) const;
   void drawFooter() override;
+  // The tabs are at the bottom, so these lists show a scroll bar.
+  bool usesPageFooter() const override { return !tabbed(); }
   const char* headerTitle() const override { return bookTitle.c_str(); }
 
  private:

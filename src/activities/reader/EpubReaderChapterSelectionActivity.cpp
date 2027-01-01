@@ -157,7 +157,9 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
     props.rowHeight = std::max<int>(TAB_ROW_HEIGHT, renderer.getScreenHeight() / 44 * 2);
     props.valueText.font = fui::GfxRendererTarget::FONT_LABEL;
     props.valueText.align = fui::TextAlign::Right;
+    props.scrollIndicator = false;  // drawScrollBar() below
   }
+  const fui::Rect area = screen.body();
   syncListViewport(screen, props);
   // Materialize the row window for the final viewport (syncListViewport just
   // applied follow/clamping to nav.top) and hand list() the window with its
@@ -174,6 +176,7 @@ void EpubReaderChapterSelectionActivity::buildScreen(UiScreen& screen) {
   props.items = windowItems;
   props.itemsWindowFirst = static_cast<uint16_t>(windowStart);
   screen.list(props);
+  if (tabbed()) drawScrollBar(screen, area, nav.top, nav.drawnRows, listCount());
 }
 
 void EpubReaderChapterSelectionActivity::drawChrome() {
