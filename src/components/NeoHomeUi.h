@@ -49,7 +49,6 @@ class NeoHomeUi final : public UiAppHost {
   void drawCovers(UiScreen& screen);
   void drawCaption(freeink::ui::DrawTarget& target, freeink::ui::Rect cover, const RecentBook& book) const;
   void drawDetails(freeink::ui::DrawTarget& target, const RecentBook& book, int progress) const;
-  void drawProgress(freeink::ui::DrawTarget& target, freeink::ui::Rect rect, int progress) const;
   void drawEmpty(UiScreen& screen);
   void drawMenu(UiScreen& screen);
   void drawFocus(freeink::ui::DrawTarget& target, freeink::ui::Rect rect) const;

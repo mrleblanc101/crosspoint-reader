@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "components/DottedTrack.h"
 #include "components/PageFooter.h"
 #include "components/SheetStyle.h"
 #include "components/SliderMath.h"
@@ -69,7 +70,7 @@ void drawFocusRing(fui::DrawTarget& target, const fui::Rect rect) {
 }  // namespace
 
 int NeoReaderUi::sliderPage(const int permille) const {
-  return sliderStepAt(permille, trackWidth, SHEET_SLIDER_THUMB, sheet.pageCount);
+  return sliderStepAt(permille, trackWidth, PROGRESS_THUMB, sheet.pageCount);
 }
 
 bool NeoReaderUi::stepPage(const int direction) {
@@ -165,7 +166,10 @@ void NeoReaderUi::buildSlider(UiScreen& screen, const fui::Rect rect) {
   const fui::Rect track =
       fui::makeRect(prev.right() + STEP_GAP, rect.y, next.x - prev.right() - 2 * STEP_GAP, SLIDER_HEIGHT);
   trackWidth = track.width;
-  drawSheetSlider(target, track, sheet.page, sheet.pageCount);
+  const int thumbX = sliderThumbX(sheet.page, track.width, PROGRESS_THUMB, sheet.pageCount);
+  drawProgressTrack(target,
+                    fui::makeRect(track.x, track.y + (track.height - PROGRESS_THUMB) / 2, track.width, PROGRESS_THUMB),
+                    thumbX + PROGRESS_THUMB / 2);
   screen.frame().hit(track, action(Event::Scrub), 0, fui::InputTouch | fui::InputDrag);
 }
 

@@ -5,6 +5,7 @@
 namespace {
 constexpr int TRACK = 324;
 constexpr int THUMB = 48;
+constexpr int SMALL_THUMB = 12;  // the reader menu's
 
 int touchPermille(const int x) { return (x * 1000 + TRACK / 2) / TRACK; }
 }  // namespace
@@ -18,9 +19,11 @@ TEST(ReaderSlider, EndsReachTheFirstAndTheLastPage) {
 
 TEST(ReaderSlider, TouchOnTheThumbKeepsThePage) {
   constexpr int PAGES = 25;
-  for (int page = 0; page < PAGES; ++page) {
-    const int thumb = sliderThumbX(page, TRACK, THUMB, PAGES);
-    EXPECT_EQ(sliderStepAt(touchPermille(thumb + THUMB / 2), TRACK, THUMB, PAGES), page);
+  for (const int width : {SMALL_THUMB, THUMB}) {
+    for (int page = 0; page < PAGES; ++page) {
+      const int thumb = sliderThumbX(page, TRACK, width, PAGES);
+      EXPECT_EQ(sliderStepAt(touchPermille(thumb + width / 2), TRACK, width, PAGES), page);
+    }
   }
 }
 

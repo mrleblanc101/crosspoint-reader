@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "DottedTrack.h"
 #include "UITheme.h"
 #include "UiAppHelpers.h"
 #include "icons/homeIcons.h"
@@ -196,22 +197,10 @@ void NeoHomeUi::drawDetails(fui::DrawTarget& target, const RecentBook& book, con
               textStyle(fui::GfxRendererTarget::FONT_TITLE, align));
   y += neo_home::PERCENT_HEIGHT + 10;
   if (bookProgress >= 0) {
-    drawProgress(target, fui::makeRect(details.x, y, details.width, neo_home::BAR_HEIGHT), bookProgress);
+    static_assert(neo_home::BAR_HEIGHT == PROGRESS_THUMB);  // same bar as the reader menu
+    drawProgressTrack(target, fui::makeRect(details.x, y, details.width, neo_home::BAR_HEIGHT),
+                      details.width * std::clamp(bookProgress, 0, 100) / 100);
   }
-}
-
-// Two dotted lines, solid between them up to a round thumb.
-void NeoHomeUi::drawProgress(fui::DrawTarget& target, const fui::Rect rect, const int percent) const {
-  constexpr int LINE_Y = 4;
-  constexpr int LINE_HEIGHT = 3;
-  const fui::Paint dots = fui::Paint::dither(fui::Color::DarkGray);
-  target.fill(fui::makeRect(rect.x, rect.y + LINE_Y, rect.width, 1), dots);
-  target.fill(fui::makeRect(rect.x, rect.y + LINE_Y + LINE_HEIGHT - 1, rect.width, 1), dots);
-  const int filled = rect.width * std::clamp(percent, 0, 100) / 100;
-  if (filled > 0) target.fill(fui::makeRect(rect.x, rect.y + LINE_Y, filled, LINE_HEIGHT), INK);
-  const int thumb = rect.height;
-  target.fill(fui::makeRect(rect.x + std::clamp(filled - thumb / 2, 0, rect.width - thumb), rect.y, thumb, thumb), INK,
-              static_cast<uint8_t>(thumb / 2));
 }
 
 void NeoHomeUi::drawEmpty(UiScreen& screen) {
